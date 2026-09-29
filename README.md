@@ -1,27 +1,67 @@
-# local-tools
+# skills-misc
 
-个人自建技能（DSH 通过 `~/.dsh/profiles/web/cordis.patch.yml` 的
-`customSkillDirs` 挂载本仓的 `skills/` 目录）。
+个人 Agent Skills **杂项合集**：放那些不值得单开一个主题仓、又不想塞进主题仓（如 [obsidian-agent-skills](https://github.com/GeekXtop/obsidian-agent-skills)）的自用小工具技能。
 
-与 `obsidian-agent-skills`（Obsidian 项目记忆/ADR 专用）分开：本仓收的是
-"读某个本地工具/客户端的落盘数据"这一类自建工具技能。
+**没有准入测试，这是有意为之。** 代价是这类仓容易变成垃圾场，所以对策不是提高收件门槛，而是**把分组从目录里挪出去**：`skills/` 永远扁平，主题分组只写在 `.claude-plugin/marketplace.json` 的 `plugins[]` 里——随时可改、不需要挪文件、也不影响任何 harness 的扫描。
 
-## 技能
+这条学自官方仓 [anthropics/skills](https://github.com/anthropics/skills)：它的 `skills/` 同样是 19 个平铺目录（pdf、docx、xlsx、canvas-design…），"文档技能 / 示例技能 / API 技能"的分组只存在于 marketplace 清单里。
 
-| 技能 | 作用 |
-|---|---|
-| `zcode-session` | 只读读取 ZCode 的会话库（`~/.zcode/cli/db/db.sqlite`）：列会话、搜正文、渲染逐字record、导出 |
+## 结构
+
+```text
+skills-misc/
+├── skills/<name>/          技能本体；每个技能自带 SKILL.md、scripts/、tests/
+├── template/SKILL.md       新技能模板
+├── skills.json             机器可读清单
+├── .claude-plugin/         Claude Code 清单（marketplace.json 是唯一分组处）
+├── .codex-plugin/          Codex 插件清单
+├── agents/openai.yaml      Codex 侧的 agent metadata
+├── scripts/                校验脚本
+├── LICENSE                 MIT
+└── .gitattributes          * text=auto eol=lf
+```
 
 ## 约定
 
-- 每个技能是 `skills/<name>/`，含 `SKILL.md`（frontmatter: `name` + `description`）。
-- 随技能带的脚本只用标准库；运行方式 `uv run --no-project python <script>`。
-- 契约测试与技能同目录：`skills/<name>/tests/`，跑法
-  `uv run --no-project python -m unittest discover -s tests`（cwd 为该技能目录）。
-- 只读工具必须显式只读打开（SQLite 用 `?mode=ro` URI），并有测试钉住"不修改目标文件"。
+- 技能 = `skills/<name>/SKILL.md`；`name` 必须等于目录名，且只含小写字母、数字、连字符。
+- frontmatter 只用**单行标量**（`name`、`description` 各一行）；校验器不解析多行 YAML。
+- **目录保持扁平，禁止分层。** DSH 不递归扫描嵌套的 `**/SKILL.md`，一旦按主题分目录，DSH 侧立刻看不到技能。分组请写进 marketplace 清单。
+- 脚本只用标准库，运行方式 `uv run --no-project python <script>`，不装依赖、不用全局 pip。
+- 若技能读写本机既有数据（例如别的客户端/工具的会话库、缓存、配置文件），**默认只读打开**，并用测试钉住"目标文件字节与目录清单均未变化"。
+- 不带第三方内容；本仓技能全部是第一方原创，因此用仓级 `LICENSE`，不逐技能放 `LICENSE.txt`。
 
-## 新增技能检查单
+## 版本策略
 
-1. 先写失败测试，再写实现（`writing-skills` 的 Iron Law）。
-2. 对**真实**目标数据做一次 live 冒烟，确认合成 fixture 与真值一致。
-3. 提交后按需重启 DSH web 让 `customSkillDirs` 生效。
+`version` 只出现在两处：`package.json` 与 `.codex-plugin/plugin.json`（Codex 用它决定安装缓存路径 `cache/$MARKETPLACE/$PLUGIN/$VERSION/`）。
+
+`.claude-plugin/` 下的清单**不写 `version`**：Claude Code 对 git 托管源在省略 version 时会退化为"安装目录的 commit SHA"，即每次提交都是新版本，省掉多文件版本同步。这也是本仓不照抄 obsidian 仓那套 `version:set` 五处同步的原因。
+
+## 消费口
+
+| harness | 方式 |
+|---|---|
+| **DSH** | `~/.dsh/profiles/web/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
+| **Claude Code** | `claude plugin marketplace add GeekXtop/skills-misc` → `claude plugin install <skill>@skills-misc` |
+| **Codex** | `~/.codex/config.toml` 注册 `[marketplaces.skills-misc]`，再 `codex plugin add <skill>@skills-misc` |
+
+后两行需要本仓先推到 GitHub；目前只在本地与 DSH 侧使用。
+
+## 校验
+
+```bash
+node scripts/validate-skills.mjs     # 或 npm test
+claude plugin validate --strict      # Claude Code 生态标准校验器
+```
+
+## 新增技能
+
+1. 复制 `template/SKILL.md` 到 `skills/<name>/SKILL.md`；
+2. 在 `skills.json` 与 `.claude-plugin/marketplace.json` 各加一处（`npm test` 会检查三处是否同步）；
+3. 先写失败测试再写实现（[writing-skills](https://github.com/obra/superpowers) 的 Iron Law），并对**真实**目标数据跑一次 live 冒烟，确认合成 fixture 与真值一致；
+4. `npm test`；提交后按需重启 DSH web 让 `customSkillDirs` 生效。
+
+## 现有技能
+
+| 技能 | 作用 |
+|---|---|
+| `zcode-session` | 只读读取 ZCode 的会话库（`~/.zcode/cli/db/db.sqlite`）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown |
