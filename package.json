@@ -1,0 +1,25 @@
+{
+  "name": "skills-misc",
+  "version": "0.1.0",
+  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GeekXtop/skills-misc.git"
+  },
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "claude-code",
+    "codex",
+    "dsh",
+    "misc"
+  ],
+  "scripts": {
+    "test": "node scripts/validate-skills.mjs"
+  },
+  "skills": [
+    "./skills"
+  ]
+}

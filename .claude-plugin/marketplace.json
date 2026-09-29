@@ -1,0 +1,21 @@
+{
+  "name": "skills-misc",
+  "owner": {
+    "name": "GeekXtop",
+    "url": "https://github.com/GeekXtop"
+  },
+  "metadata": {
+    "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。"
+  },
+  "plugins": [
+    {
+      "name": "zcode-session",
+      "description": "只读读取 ZCode 会话库：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/zcode-session"
+      ]
+    }
+  ]
+}

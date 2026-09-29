@@ -1,0 +1,38 @@
+{
+  "name": "skills-misc",
+  "version": "0.1.0",
+  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。",
+  "author": {
+    "name": "GeekXtop",
+    "url": "https://github.com/GeekXtop"
+  },
+  "homepage": "https://github.com/GeekXtop/skills-misc",
+  "repository": "https://github.com/GeekXtop/skills-misc",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "codex",
+    "misc"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Skills Misc",
+    "shortDescription": "个人自用小工具技能合集",
+    "longDescription": "个人 Agent Skills 杂项合集：读取本机其他客户端与工具的落盘数据（如 ZCode 的会话库），提供列会话、搜索、渲染逐字记录与导出等能力。技能按需单独安装。",
+    "developerName": "GeekXtop",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/GeekXtop/skills-misc",
+    "privacyPolicyURL": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+    "termsOfServiceURL": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
+    "defaultPrompt": [
+      "看看 zcode 里 sess_1a2b3c4d 这条会话讲了什么。"
+    ],
+    "brandColor": "#10A37F",
+    "screenshots": []
+  }
+}

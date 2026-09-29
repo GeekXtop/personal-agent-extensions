@@ -1,0 +1,13 @@
+{
+  "name": "skills-misc",
+  "version": "0.1.0",
+  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。",
+  "repository": "https://github.com/GeekXtop/skills-misc",
+  "skills": [
+    {
+      "name": "zcode-session",
+      "path": "skills/zcode-session",
+      "description": "只读读取 ZCode 的会话库（~/.zcode/cli/db/db.sqlite）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown。"
+    }
+  ]
+}

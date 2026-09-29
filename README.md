@@ -42,9 +42,15 @@ skills-misc/
 |---|---|
 | **DSH** | `~/.dsh/profiles/web/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
 | **Claude Code** | `claude plugin marketplace add GeekXtop/skills-misc` → `claude plugin install <skill>@skills-misc` |
-| **Codex** | `~/.codex/config.toml` 注册 `[marketplaces.skills-misc]`，再 `codex plugin add <skill>@skills-misc` |
+| **Codex** | git 源：`~/.codex/config.toml` 写 `[marketplaces.skills-misc] source = "https://github.com/GeekXtop/skills-misc.git"`，再 `codex plugin add <skill>@skills-misc` |
 
 后两行需要本仓先推到 GitHub；目前只在本地与 DSH 侧使用。
+
+**Codex 侧实测说明**（2026-09-29，本机 codex CLI）：
+
+- git 源的市场，Codex 读的**也是 `.claude-plugin/marketplace.json`**——本机已注册的 `obsidian-agent-skills` 市场就是这么被列出的（`codex plugin list` 显示其 `source` 与版本号），随后按插件的 `.codex-plugin/plugin.json` 解析。
+- **本地路径源**是另一套约定（OpenAI 自带 bundle 用 `.agents/plugins/marketplace.json` + `plugins/<name>/` 子目录）。本仓试过在根放 `.agents/plugins/marketplace.json`，`codex plugin list` 三次均报 `marketplace root does not contain a supported manifest`，且该文件可能遮蔽 git 源真正要读的清单，故**不收录**。要在本地用 Codex 跑本仓，请走 git 源（推一个私有仓即可）。
+- Codex 的一个插件 = **一个 `skills/` 目录**，因此在本仓里它就是"一个插件带全部技能"，拿不到 Claude 那种按技能单独安装的粒度。
 
 ## 校验
 
