@@ -1,6 +1,6 @@
 ---
 name: zcode-session
-description: Use when asked what happened in a ZCode session, when handed a `sess_...` id, when asked to quote or search what a ZCode agent concluded earlier, or when reading ZCode's stored transcripts, tool output, and token usage. Covers ZCode's SQLite store at ~/.zcode/cli/db/db.sqlite, not DSH sessions.
+description: Use when asked what happened in a ZCode session, when handed a ZCode session id (`session_...` since 0.17.0, `sess_...` before it), when asked to quote or search what a ZCode agent concluded earlier, or when reading ZCode's stored transcripts, tool output, and token usage. Covers ZCode's SQLite store at ~/.zcode/cli/db/db.sqlite, not DSH sessions.
 ---
 
 # ZCode Session Reader
@@ -16,6 +16,22 @@ store map below is measured, and `scripts/zcode_sessions.py` renders it read-onl
 continuously), so it is opened through `?mode=ro` and never through a normal
 connection.
 
+## Session ids
+
+Two id shapes share one store. Both resolve by prefix — paste the id exactly as
+the client shows it:
+
+| Client version | Interactive session | Subagent |
+|---|---|---|
+| ≤ 0.16.9 | `sess_<uuid>` | `sess_subagent_agent_<uuid>` |
+| ≥ 0.17.0 | `session_<32 hex>` | `sess_subagent_agent_<uuid>` (unchanged) |
+
+0.17.0 switched only the **interactive** shape, so `sess_*` still looks right on
+subagent rows. ZCode's own `ReadSessionContext` tool still validates
+`^(?:current|sess_[A-Za-z0-9._-]+)$` and therefore **rejects any 0.17.0 id** — an
+upstream gap, not an invalid id. Do not strip `session_` to satisfy a `sess_*`
+regex; read the store instead.
+
 ## Quick Reference
 
 Run from this skill's base directory:
@@ -25,10 +41,10 @@ S=scripts/zcode_sessions.py
 uv run --no-project python $S list --limit 20        # recent main sessions
 uv run --no-project python $S list --all             # + subagents + archived
 uv run --no-project python $S find 重复启动           # search titles + transcript text
-uv run --no-project python $S show sess_1a2b3c4d     # id prefix is enough
-uv run --no-project python $S show sess_1a2b3c4d --tools --reasoning
-uv run --no-project python $S show sess_1a2b3c4d --full   # + hidden injected messages
-uv run --no-project python $S show sess_1a2b3c4d --export out.md
+uv run --no-project python $S show session_1a2b3c4d  # prefix is enough, either shape
+uv run --no-project python $S show session_1a2b3c4d --tools --reasoning
+uv run --no-project python $S show session_1a2b3c4d --full   # + hidden injected messages
+uv run --no-project python $S show session_1a2b3c4d --export out.md
 ```
 
 Default tier is **正文 + 工具摘要**: prose and one line per tool call. `--tools`

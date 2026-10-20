@@ -30,7 +30,7 @@
     "privacyPolicyURL": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
     "termsOfServiceURL": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
     "defaultPrompt": [
-      "看看 zcode 里 sess_1a2b3c4d 这条会话讲了什么。"
+      "看看 zcode 里 session_1a2b3c4d 这条会话讲了什么。"
     ],
     "brandColor": "#10A37F",
     "screenshots": []

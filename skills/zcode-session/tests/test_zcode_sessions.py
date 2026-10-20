@@ -23,6 +23,8 @@ SCRIPT = SKILL_DIR / "scripts" / "zcode_sessions.py"
 MAIN = "sess_11111111-1111-1111-1111-111111111111"
 CHILD = "sess_22222222-2222-2222-2222-222222222222"
 ARCHIVED = "sess_33333333-3333-3333-3333-333333333333"
+# ZCode 0.17.0 minted session_<32 hex> for interactive sessions; < 0.17.0 used sess_<uuid>.
+NEW_MAIN = "session_9f2c1a7b3d4e5f60718293a4b5c6d7e8"
 
 CREATED_MS = 1790600003286  # 2026-09-28 12:53:23 UTC
 UPDATED_MS = 1790600300000
@@ -93,6 +95,8 @@ def build_store(path: Path) -> None:
              CREATED_MS + 1000, UPDATED_MS + 1000, None, "subagent_child"),
             (ARCHIVED, "proj_demo", None, ARCHIVED, r"C:\work\demo", "已归档的旧会话", "0.16.9",
              CREATED_MS - 10_000, UPDATED_MS - 10_000, UPDATED_MS, "interactive"),
+            (NEW_MAIN, "proj_demo", None, NEW_MAIN, r"C:\work\demo", "0.17.0 新 id 形态的会话", "0.17.0",
+             CREATED_MS + 5000, UPDATED_MS + 5000, None, "interactive"),
         ],
     )
 
@@ -143,6 +147,17 @@ def build_store(path: Path) -> None:
             " VALUES (?,?,?,?,?,?,?)",
             [(f"{mid}_p{i}", mid, MAIN, CREATED_MS, CREATED_MS, p, i) for i, p in parts],
         )
+    con.execute(
+        "INSERT INTO message (id, session_id, time_created, time_updated, data, sequence)"
+        " VALUES (?,?,?,?,?,?)",
+        ("n1", NEW_MAIN, CREATED_MS, CREATED_MS, message("user", CREATED_MS, origin="real_user"), 0),
+    )
+    con.execute(
+        "INSERT INTO part (id, message_id, session_id, time_created, time_updated, data, sequence)"
+        " VALUES (?,?,?,?,?,?,?)",
+        ("n1_p0", "n1", NEW_MAIN, CREATED_MS, CREATED_MS,
+         part("text", text="MARKER_NEW_ID 0.17.0 的会话 id 以 session_ 开头"), 0),
+    )
     con.commit()
     con.close()
 
@@ -181,7 +196,7 @@ class ZcodeSessionsTest(unittest.TestCase):
 
     def test_list_json_is_machine_readable(self) -> None:
         payload = json.loads(self.run_script("list", "--json"))
-        self.assertEqual([row["id"] for row in payload], [MAIN])
+        self.assertEqual([row["id"] for row in payload], [NEW_MAIN, MAIN])
 
     # --- show -------------------------------------------------------------
     def test_show_accepts_id_prefix_and_orders_the_transcript(self) -> None:
@@ -190,6 +205,14 @@ class ZcodeSessionsTest(unittest.TestCase):
         self.assertIn("MARKER_ANSWER_GAMMA", out)
         self.assertLess(out.index("MARKER_USER_ALPHA"), out.index("MARKER_ANSWER_GAMMA"))
         self.assertLess(out.index("MARKER_ANSWER_GAMMA"), out.index("MARKER_FOLLOWUP"))
+
+    def test_show_accepts_017_session_prefixed_prefix(self) -> None:
+        out = self.run_script("show", "session_9f2c1a7b")
+        self.assertIn("MARKER_NEW_ID", out)
+
+    def test_show_accepts_full_017_id(self) -> None:
+        out = self.run_script("show", NEW_MAIN)
+        self.assertIn("MARKER_NEW_ID", out)
 
     def test_show_hides_hidden_and_reasoning_by_default(self) -> None:
         out = self.run_script("show", MAIN)
