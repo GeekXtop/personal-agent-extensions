@@ -9,16 +9,24 @@
   },
   "plugins": [
     {
-      "name": "skills-misc",
-      "description": "个人技能杂项合集（整仓单插件）：zcode-session、dsh-session、opencode-free、zcode-plugins-upgrade",
-      "source": "./",
-      "strict": false,
-      "skills": [
-        "./skills/zcode-session",
-        "./skills/dsh-session",
-        "./skills/opencode-free",
-        "./skills/zcode-plugins-upgrade"
-      ]
+      "name": "zcode-session",
+      "description": "只读读取 ZCode 会话库：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown",
+      "source": "./skills/zcode-session"
+    },
+    {
+      "name": "dsh-session",
+      "description": "只读读取 DSH 会话库（zstd JSONL + 索引库）：列会话、全文扫描搜索、渲染对话与工具调用、导出 Markdown",
+      "source": "./skills/dsh-session"
+    },
+    {
+      "name": "opencode-free",
+      "description": "通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定",
+      "source": "./skills/opencode-free"
+    },
+    {
+      "name": "zcode-plugins-upgrade",
+      "description": "升级 zcode 插件市场与已装插件：统一脚本、市场地图、清单规则与验证基线",
+      "source": "./skills/zcode-plugins-upgrade"
     }
   ]
 }

@@ -18,8 +18,5 @@
   ],
   "scripts": {
     "test": "node scripts/validate-skills.mjs"
-  },
-  "skills": [
-    "./skills"
-  ]
+  }
 }

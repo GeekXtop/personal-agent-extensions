@@ -10,16 +10,16 @@
 
 ```text
 skills-misc/
-├── skills/<name>/          技能本体；每个技能自带 SKILL.md、scripts/、tests/
+├── skills/<name>/          技能本体 = 独立插件：SKILL.md、scripts/、tests/、.zcode-plugin/plugin.json
 ├── template/SKILL.md       新技能模板
 ├── skills.json             机器可读清单
-├── .claude-plugin/         Claude Code 清单（marketplace.json 是唯一分组处）
-├── .codex-plugin/          Codex 插件清单
-├── agents/openai.yaml      Codex 侧的 agent metadata
+├── .claude-plugin/         Claude Code / zcode 市场清单（marketplace.json 是唯一分组处）
 ├── scripts/                校验脚本
 ├── LICENSE                 MIT
 └── .gitattributes          * text=auto eol=lf
 ```
+
+**纯市场仓**（2026-10-26 整改）：根目录只有市场清单，**不放任何插件级声明**（无 `.codex-plugin/`、`package.json` 无 `skills` 字段）——根声明会让 zcode GUI 渲染出幽灵条目，校验器已把两者设为红线。每技能一个插件条目，`source` 指向 `skills/<name>/`，插件级清单 `skills/<name>/.zcode-plugin/plugin.json`（必带 `version`，GUI 详情页读它）。
 
 ## 约定
 
@@ -32,25 +32,21 @@ skills-misc/
 
 ## 版本策略
 
-`version` 只出现在两处：`package.json` 与 `.codex-plugin/plugin.json`（Codex 用它决定安装缓存路径 `cache/$MARKETPLACE/$PLUGIN/$VERSION/`）。
+`version` 只出现在两处：`package.json`（包级，发布时 bump）与各技能目录的 `.zcode-plugin/plugin.json`（插件级，zcode GUI 详情页与安装缓存路径用它，缺省会显示 0.0.0——**必须写**）。两处同步 bump。
 
-`.claude-plugin/` 下的清单**不写 `version`**：Claude Code 对 git 托管源在省略 version 时会退化为"安装目录的 commit SHA"，即每次提交都是新版本，省掉多文件版本同步。这也是本仓不照抄 obsidian 仓那套 `version:set` 五处同步的原因。
+`.claude-plugin/` 下的清单**不写 `version`**：Claude Code 对 git 托管源在省略 version 时会退化为"安装目录的 commit SHA"，即每次提交都是新版本，省掉多文件版本同步。
 
 ## 消费口
 
 | harness | 方式 |
 |---|---|
-| **DSH** | `~/.dsh/profiles/web/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
+| **DSH** | `~/.dsh/profiles/{web,desktop}/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
+| **zcode** | `plugins marketplace add <本仓路径>` → `plugins install <skill>@skills-misc`（directory 源，改后 `marketplace update` 即刷新 cache） |
 | **Claude Code** | `claude plugin marketplace add GeekXtop/skills-misc` → `claude plugin install <skill>@skills-misc` |
-| **Codex** | git 源：`~/.codex/config.toml` 写 `[marketplaces.skills-misc] source = "https://github.com/GeekXtop/skills-misc.git"`，再 `codex plugin add <skill>@skills-misc` |
 
 后两行需要本仓先推到 GitHub；目前只在本地与 DSH 侧使用。
 
-**Codex 侧实测说明**（2026-09-29，本机 codex CLI）：
-
-- git 源的市场，Codex 读的**也是 `.claude-plugin/marketplace.json`**——本机已注册的 `obsidian-agent-skills` 市场就是这么被列出的（`codex plugin list` 显示其 `source` 与版本号），随后按插件的 `.codex-plugin/plugin.json` 解析。
-- **本地路径源**是另一套约定（OpenAI 自带 bundle 用 `.agents/plugins/marketplace.json` + `plugins/<name>/` 子目录）。本仓试过在根放 `.agents/plugins/marketplace.json`，`codex plugin list` 三次均报 `marketplace root does not contain a supported manifest`，且该文件可能遮蔽 git 源真正要读的清单，故**不收录**。要在本地用 Codex 跑本仓，请走 git 源（推一个私有仓即可）。
-- Codex 的一个插件 = **一个 `skills/` 目录**，因此在本仓里它就是"一个插件带全部技能"，拿不到 Claude 那种按技能单独安装的粒度。
+**Codex 说明**（2026-10-26 纯市场仓整改）：原"整仓单插件"的 `.codex-plugin/` 根声明已移除（它在 zcode GUI 里渲染出幽灵条目）。Codex 消费需按纯市场仓形态重新验证——若 Codex 要求插件目录内带 `.codex-plugin/plugin.json`，给对应技能目录补一份即可，勿在仓库根加声明。
 
 ## 校验
 
@@ -61,8 +57,8 @@ claude plugin validate --strict      # Claude Code 生态标准校验器
 
 ## 新增技能
 
-1. 复制 `template/SKILL.md` 到 `skills/<name>/SKILL.md`；
-2. 在 `skills.json` 与 `.claude-plugin/marketplace.json` 各加一处（`npm test` 会检查三处是否同步）；
+1. 复制 `template/SKILL.md` 到 `skills/<name>/SKILL.md`，并加 `skills/<name>/.zcode-plugin/plugin.json`（name=目录名、version=当前包级版本、skills `["./"]`）；
+2. 在 `skills.json` 与 `.claude-plugin/marketplace.json` 各加一处（`npm test` 会检查四处是否同步）；
 3. 先写失败测试再写实现（[writing-skills](https://github.com/obra/superpowers) 的 Iron Law），并对**真实**目标数据跑一次 live 冒烟，确认合成 fixture 与真值一致；
 4. `npm test`；提交后按需重启 DSH web 让 `customSkillDirs` 生效。
 

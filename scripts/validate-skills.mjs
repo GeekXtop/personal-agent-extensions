@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Validate that every manifest in this repository lists the same skill inventory.
+// Validate the pure-marketplace shape of this repository (2026-10-26 整改).
 //
+// 形态：纯市场仓——根目录只有市场清单，不放任何插件级声明；
+// 每个技能目录是一个独立插件（自带 .zcode-plugin/plugin.json）。
 // Sources of truth: skills/<name>/SKILL.md frontmatter, skills.json,
-// .claude-plugin/marketplace.json, .codex-plugin/plugin.json, package.json.
-// Any one of them drifting from the others fails this check.
+// .claude-plugin/marketplace.json, skills/<name>/.zcode-plugin/plugin.json.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -14,6 +15,7 @@ const problems = []
 const fail = (message) => problems.push(message)
 
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const VERSION_RE = /^\d+\.\d+\.\d+$/
 
 function readJson(rel) {
   const path = join(root, rel)
@@ -101,7 +103,7 @@ if (index !== undefined) {
   }
 }
 
-// 3. .claude-plugin/marketplace.json
+// 3. .claude-plugin/marketplace.json — 每技能恰好一条，source 指技能目录
 const marketplace = readJson('.claude-plugin/marketplace.json')
 if (marketplace !== undefined) {
   if (!marketplace.name) fail('marketplace.json: 缺少 name')
@@ -116,20 +118,15 @@ if (marketplace !== undefined) {
         continue
       }
       if (!NAME_RE.test(plugin.name)) fail(`marketplace.json: 插件名 ${plugin.name} 不是 kebab-case`)
-      if (plugin.source !== './') fail(`marketplace.json: ${plugin.name} 的 source 必须是 "./"（清单只引用本仓）`)
+      const expected = `./skills/${plugin.name}`
+      if (plugin.source !== expected) fail(`marketplace.json: ${plugin.name} 的 source 必须是 "${expected}"（纯市场仓：一技能一插件一目录）`)
       if (plugin.version) fail(`marketplace.json: ${plugin.name} 不应写 version（本仓走 commit SHA，见 README 版本策略）`)
-      const listed = Array.isArray(plugin.skills) ? plugin.skills : []
-      if (listed.length === 0) fail(`marketplace.json: ${plugin.name} 的 skills 为空，装它的人拿不到任何技能`)
-      for (const rel of listed) {
-        if (typeof rel !== 'string' || !rel.startsWith('./skills/')) {
-          fail(`marketplace.json: ${plugin.name} 的 skills 项必须以 ./skills/ 开头 — ${rel}`)
-          continue
-        }
-        const name = rel.slice('./skills/'.length).replace(/\/$/, '')
-        if (!skills.has(name)) fail(`marketplace.json: ${plugin.name} 引用了不存在的技能 ${name}`)
-        if (covered.has(name)) fail(`marketplace.json: 技能 ${name} 被多个插件条目重复引用`)
-        covered.add(name)
+      if (plugin.skills !== undefined && JSON.stringify(plugin.skills) !== '["./"]') {
+        fail(`marketplace.json: ${plugin.name} 的 skills 若写必须是 ["./"]（插件根即技能目录）`)
       }
+      if (!skills.has(plugin.name)) fail(`marketplace.json: 引用了不存在的技能 ${plugin.name}`)
+      if (covered.has(plugin.name)) fail(`marketplace.json: 技能 ${plugin.name} 被重复收录`)
+      covered.add(plugin.name)
     }
     for (const name of skills.keys()) {
       if (!covered.has(name)) fail(`marketplace.json: 技能 ${name} 没有被任何插件条目收录`)
@@ -137,27 +134,25 @@ if (marketplace !== undefined) {
   }
 }
 
-// 4. .codex-plugin/plugin.json
-const codex = readJson('.codex-plugin/plugin.json')
-if (codex !== undefined) {
-  if (!codex.name || !NAME_RE.test(codex.name)) fail('codex plugin.json: name 必须是非空 kebab-case')
-  if (codex.skills !== './skills/') fail(`codex plugin.json: skills 必须是 "./skills/"，当前为 ${JSON.stringify(codex.skills)}`)
-  const prompts = codex.interface?.defaultPrompt
-  if (prompts !== undefined) {
-    if (!Array.isArray(prompts) || prompts.length > 3) fail('codex plugin.json: interface.defaultPrompt 最多 3 条')
-    else {
-      for (const prompt of prompts) {
-        if (typeof prompt !== 'string' || prompt.length > 128) fail('codex plugin.json: defaultPrompt 每条必须 ≤128 字符')
-      }
+// 4. 每技能目录的插件级清单 — GUI 版本显示与 install 解析的依据，必须带 version
+for (const name of skills.keys()) {
+  const rel = `skills/${name}/.zcode-plugin/plugin.json`
+  const plugin = readJson(rel)
+  if (plugin !== undefined) {
+    if (plugin.name !== name) fail(`${rel}: name "${plugin.name}" 必须等于目录名 "${name}"`)
+    if (typeof plugin.version !== 'string' || !VERSION_RE.test(plugin.version)) {
+      fail(`${rel}: 必须写 semver version（GUI 详情页读它，缺省显示 0.0.0）`)
+    }
+    if (plugin.skills !== undefined && JSON.stringify(plugin.skills) !== '["./"]') {
+      fail(`${rel}: skills 若写必须是 ["./"]`)
     }
   }
 }
 
-// 5. package.json
+// 5. 纯市场仓红线：根目录不得有任何插件级声明（否则 GUI 渲染出幽灵条目）
+if (existsSync(join(root, '.codex-plugin/plugin.json'))) fail('.codex-plugin/plugin.json: 纯市场仓禁止根插件声明（曾致 GUI 幽灵条目，2026-10-26 移除）')
 const pkg = readJson('package.json')
-if (pkg !== undefined && !(Array.isArray(pkg.skills) && pkg.skills.includes('./skills'))) {
-  fail('package.json: skills 字段必须包含 "./skills"')
-}
+if (pkg !== undefined && pkg.skills !== undefined) fail('package.json: 纯市场仓禁止 skills 字段（根声明）')
 
 const scope = `${skills.size} 个技能 / ${marketplace?.plugins?.length ?? 0} 个插件条目`
 if (problems.length > 0) {
