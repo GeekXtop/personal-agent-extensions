@@ -26,7 +26,7 @@ uv run --no-project python update-sources.py openai-plugins binance-skills-hub  
 | superpowers-dev | `superpowers`（obra 主仓库克隆） | **上游自带**（名恰为 superpowers-dev；装的是主仓库 HEAD，非 dev 分支） | 上游清单 |
 | binance-skills-hub | `binance-skills-hub`（克隆，无官方清单） | **自建**根级 `marketplace.json`，脚本再生成：`skills/*/*/` 全量，version 取自各技能 frontmatter | 同左 |
 | obsidian-agent-skills | `..\obsidian-agent-skills`（自研） | 自研 `.claude-plugin/`（source `"./"`，commit 后 `marketplace update` 即生效，无需 push） | 自研维护 |
-| skills-misc | `skills-misc`（自建合集） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json`）+ `scripts/validate-skills.mjs` | 自研 `skills.json` |
+| skills-misc | `skills-misc`（自建合集，**整仓单插件**：一个插件含全部 4 技能，与仓库根 `.codex-plugin`/`package.json` 声明同粒度——2026-10-26 前按技能拆 4 条目导致 GUI 渲染出幽灵第五条，已并回） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 单条）+ `scripts/validate-skills.mjs` | 包级 `package.json` 0.1.0（validator 禁止条目级 version，走 commit SHA 策略） |
 
 - `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp；dsh 用 skill-repos 里的克隆（frontend-design、skill-creator 两条），互不影响。
 - `zcode-plugins-official`（官方 CDN，url 源）：自动。
@@ -39,13 +39,14 @@ uv run --no-project python update-sources.py openai-plugins binance-skills-hub  
 ## 0.17.0 排查事实（实测坑）
 
 1. **清单位置**：`marketplace add <目录>` 认「仓库根或 `.claude-plugin/` 子目录」的 marketplace.json；两处皆无则报 not found。`add <清单文件>` 注册 file 源可用，但 `plugins[].source` 基准 = 清单所在目录（directory 源 = 仓库根）——新市场一律「根级清单 + directory 源」。
-2. **纯合集插件还需插件级清单**：条目目录里无 `.zcode-plugin/.claude-plugin/.codex-plugin` 任一 `plugin.json`，install 后 `plugins list` 报 `plugin_manifest_not_found`。修法：给技能目录补最小 `.zcode-plugin/plugin.json`（binance 由脚本自动补）。
-3. **启用状态权威源**是 `~/.zcode/cli/config.json` 的 `plugins.enabledPlugins`；`plugins list` 对 skills-misc 会折叠显示单个 `[disabled]`，属显示假象。
-4. **`marketplace update` 即刷新 cache 内容**（directory 源重读实体）；`plugins update` 按版本号比较——内容变了版本没 bump 会误报 already up to date。
+2. **纯合集插件还需插件级清单**：条目目录里无 `.zcode-plugin/.claude-plugin/.codex-plugin` 任一 `plugin.json`，install 后 `plugins list` 报 `plugin_manifest_not_found`。修法：给技能目录补最小 `.zcode-plugin/plugin.json`（binance 由脚本自动补），**且必须带 `version`**——GUI 详情页的版本号读的是这份插件清单，缺省显示 0.0.0（注册表与 CLI 显示正常也会中招）。
+3. **插件启用状态权威源**是 `~/.zcode/cli/config.json` 的 `plugins.enabledPlugins`；GUI 与 CLI 状态分裂时以 config 为准。
+4. **GUI 会把仓库根的插件声明（`.codex-plugin/plugin.json`、`package.json` 的 `skills` 字段）也渲染成市场条目**——marketplace 条目粒度若与根声明粒度不一致（如拆 4 条 vs 整仓声明），GUI 出现幽灵条目。保持两者同粒度（skills-misc 整仓单条）即消除。
+5. **`marketplace update` 即刷新 cache 内容**（directory 源重读实体）；`plugins update` 按版本号比较——内容变了版本没 bump 会误报 already up to date。
 
 ## 验证基线
 
-- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；skills-misc **4**；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
+- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；skills-misc **1**（整仓单插件，含 4 技能）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
 - git 侧：`git log -1` 到预期提交；untracked 只该出现已知生成物（openai 的 `.claude-plugin/`、`.zcode-plugin/`；binance 的根级 `marketplace.json` 与技能目录 `.zcode-plugin/`）。
 
 ## 回退
