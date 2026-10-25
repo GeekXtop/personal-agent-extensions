@@ -8,6 +8,21 @@
       "name": "zcode-session",
       "path": "skills/zcode-session",
       "description": "只读读取 ZCode 的会话库（~/.zcode/cli/db/db.sqlite）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown。"
+    },
+    {
+      "name": "dsh-session",
+      "path": "skills/dsh-session",
+      "description": "只读读取 DSH 的会话库（~/.dsh/sessions 的 zstd JSONL 与 session-query.db 索引）：列会话、全文扫描搜索、渲染对话与工具调用、导出 Markdown。"
+    },
+    {
+      "name": "opencode-free",
+      "path": "skills/opencode-free",
+      "description": "通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定。"
+    },
+    {
+      "name": "zcode-plugins-upgrade",
+      "path": "skills/zcode-plugins-upgrade",
+      "description": "升级 zcode 插件市场与已装插件：directory/github 源分叉流程、openai-plugins 克隆与 junction 布局、验证清单与回退。"
     }
   ]
 }
