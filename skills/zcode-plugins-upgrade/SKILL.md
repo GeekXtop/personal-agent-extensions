@@ -26,10 +26,19 @@ description: Use when asked to upgrade or update zcode plugin marketplaces or in
 
 ## 升级流程
 
+**统一入口是脚本**（2026-10-25 起，取代下列手工步骤的 1–4）：
+
+```bash
+cd "E:/Developer/01-GeekXtop/_AI/skill-repos" && uv run --no-project python update-sources.py           # 全部
+uv run --no-project python update-sources.py openai-plugins binance-skills-hub                          # 指定仓库
+```
+
+脚本覆盖：四个上游克隆的 fetch + 落后统计 + **ff-only** merge（失败即停该仓库，不做任何清扫类操作）；binance-skills-hub 的清单再生成与 plugin.json 幂等补齐；三个 zcode directory 市场的 `marketplace update` 与克隆市场已装插件的 `plugins update`；skills-misc 的未提交检查 + validator。手工流程仅剩脚本失败时的分步排查：
+
 1. **分叉判断**：读 `known_marketplaces.json` 取该市场的 `source`。
 2. **directory 源先动仓库**：上游克隆（openai-plugins、binance-skills-hub）→ `cd <path> && git fetch origin`，用 `git log --oneline HEAD..origin/main` 和 `git diff --stat HEAD..origin/main` 看落后多少、动了哪些插件，再 `git merge --ff-only origin/main`。**ff-only 失败即停**（存在本地改动或分叉），报告用户，不要 stash 或 reset 硬来（清扫类命令只能由主 agent 执行，见用户 AGENTS.md）。skills-misc → 自建变更直接 commit（见上）。
 3. **刷新市场索引**：`plugins marketplace update <市场名>`，github 源从这里直接开始。
-4. **逐个更新已装插件**：按 `installed_plugins.json` 过滤出该市场的插件，`plugins update <插件名>`；输出 "already up to date" 属正常结果，不是错误。
+4. **逐个更新已装插件**：按 `installed_plugins.json` 过滤出该市场的插件，`plugins update <插件@市场>`；输出 "already up to date" 属正常结果，不是错误。
 5. **验证**（见下），全部通过才算完成。
 
 ## 验证清单
