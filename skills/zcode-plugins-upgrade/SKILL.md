@@ -1,27 +1,31 @@
 ---
 name: zcode-plugins-upgrade
-description: Use when asked to upgrade or update zcode plugin marketplaces or installed plugins ("升级插件仓库/插件市场", update plugins, marketplace update), when a marketplace's upstream repo gained new commits, or when a plugin update behaves unexpectedly and the failure shape needs diagnosis. Covers the directory-sourced vs github-sourced fork, the CLI full path, and known manifest quirks. NOT for installing a brand-new plugin for the first time or authoring new skills.
+description: Use when asked to upgrade or update zcode plugin marketplaces or installed plugins ("升级插件仓库/插件市场", update plugins, marketplace update), when a marketplace's upstream repo gained new commits, or when a plugin update behaves unexpectedly and the failure shape needs diagnosis. Covers the directory-sourced vs github-sourced fork (three directory marketplaces now), the CLI full path, and known manifest quirks incl. the 0.17.0 root-manifest rule. NOT for installing a brand-new plugin for the first time or authoring new skills.
 ---
 
 # ZCode 插件市场与已装插件升级
 
-## 事实背景（2026-10-23 实测，无需重新探索）
+## 事实背景（2026-10-25 实测更新，无需重新探索）
 
-- 注册表与清单：`C:\Users\Wilbu\.zcode\cli\plugins\known_marketplaces.json`（市场列表，含 `source` 类型）、`installed_plugins.json`（已装插件，按 `marketplace` 字段归属）。
+- 注册表与清单：`C:\Users\Wilbu\.zcode\cli\plugins\known_marketplaces.json`（市场列表，含 `source` 类型）、`installed_plugins.json`（已装插件，按 `marketplace` 字段归属）。`installed_plugins.json` 里有一条 `superpowers@superpowers-dev` 悬空记录（市场已移除、cache 已失），升级排查时忽略它或建议用户清理。
 - CLI 是 npm 全局包，**不在 Git Bash 的 PATH**，一律用全路径调用：
   ```bash
   "C:\Users\Wilbu\AppData\Roaming\npm\zcode.cmd" plugins ...
   ```
+- `~/.zcode/skills/` 已清空（2026-10-25），所有技能走市场机制；自建技能实体在 skills-misc 仓库。
 - 市场源类型决定第一步（关键分叉）：
-  - `source: github`（claude-plugins-official、obsidian-agent-skills、superpowers-dev 等）→ `marketplace update` 由 CLI 自行拉取，不需要手动 git。
-  - `source: directory`（openai-plugins）→ 实体克隆在 `E:\Developer\01-GeekXtop\_AI\skill-repos\openai-plugins`，`C:\Users\Wilbu\.zcode\marketplaces\openai-plugins` 是指向它的 **junction**（2026-10-25 起；注册表仍指 C 盘路径，勿删 junction）→ `marketplace update` **只重读本地目录**，必须先在实体里手动 `git pull`，否则刷新的是旧内容。**该克隆同时是 dsh 的技能源**：dsh desktop/web profile 的 `customSkillDirs` LIVE 直引实体里的 `plugins/build-web-apps/skills`，pull 后 dsh watch 自动重扫，无需任何同步步骤；不要在 dsh 侧再造副本。
-  - 另有 `claude-plugins-official` 的克隆在 `E:\Developer\01-GeekXtop\_AI\skill-repos\claude-plugins-official`，**只服务 dsh**（`plugins/frontend-design/skills` 与 `plugins/skill-creator/skills` 两条 LIVE 引用）；zcode 侧该市场保持 github 源自动拉取，两边互不影响。zcode 不装 frontend-design/skill-creator（曾装过又卸，cache 残属正常）。
-- 目录源仓库里有两个 untracked 生成物：`.claude-plugin/marketplace.json` 与 `.zcode-plugin/marketplace.json`，是 zcode 生成并消费的市场清单。**不动、不清理、不提交**；pull 不影响它们。
+  - `source: github`（claude-plugins-official、obsidian-agent-skills、superpowers-marketplace）→ `marketplace update` 由 CLI 自行拉取，不需要手动 git。
+  - `source: directory` 共三个，实体全在 `E:\Developer\01-GeekXtop\_AI\skill-repos\`：
+    - **openai-plugins**：实体 `skill-repos\openai-plugins`，`C:\Users\Wilbu\.zcode\marketplaces\openai-plugins` 是指向它的 **junction**（注册表仍指 C 盘路径，勿删 junction）。同时是 dsh 技能源（desktop/web profile `customSkillDirs` LIVE 直引 `plugins/build-web-apps/skills`，pull 后 watch 自动重扫，勿在 dsh 侧造副本）。
+    - **skills-misc**：自建合集（git 仓库，remote GeekXtop/skills-misc）。zcode 装 dsh-session、opencode-free、zcode-plugins-upgrade（本技能）；dsh LIVE 直引 `skills/`（zcode-session 也由此供 dsh）。**升级=自建变更**：改 `skills/<name>` → 登记两份清单（`skills.json` + `.claude-plugin/marketplace.json` 的 plugins[]）→ `node scripts/validate-skills.mjs` → commit → `marketplace update` → `plugins update`。
+    - **binance-skills-hub**：上游克隆（github.com/binance/binance-skills-hub，纯合集**无官方市场清单**）。zcode 只装 binance-agentic-wallet；dsh 不用它。市场清单是本地生成的 `marketplace.json`（**仓库根**，untracked）：21 条 = `skills/*/*/` 全部 SKILL.md 目录。升级=`git pull` → 若有新技能目录需重新生成清单（扫 frontmatter 生成 plugins[] 的脚本思路）→ `marketplace update` → `plugins update`。
+  - `claude-plugins-official` 在 skill-repos 另有克隆，**只服务 dsh**（`plugins/frontend-design/skills` 与 `plugins/skill-creator/skills` 两条 LIVE 引用）；zcode 侧该市场保持 github 源自动拉取，互不影响。zcode 不装这两个插件（曾装过又卸，cache 残属正常）。
+- **0.17.0 添加市场的清单规则（实测坑）**：`marketplace add <目录>` 只认**仓库根的 marketplace.json**；放 `.zcode-plugin/` 或 `.claude-plugin/` 子目录里会报 "Marketplace manifest not found"（openai-plugins 的子目录清单能用于 update 是因为注册表已存在，add 时代不同）。`add <清单文件路径>` 可注册为 file 源，但 file 源下 `plugins[].source` 的相对路径基准是**清单所在目录**，与 directory 源（基准=仓库根）不同——新市场一律用「根级清单 + directory 源」。
 
 ## 升级流程
 
 1. **分叉判断**：读 `known_marketplaces.json` 取该市场的 `source`。
-2. **directory 源先拉仓库**：`cd <path> && git fetch origin`，用 `git log --oneline HEAD..origin/main` 和 `git diff --stat HEAD..origin/main` 看落后多少、动了哪些插件，再 `git merge --ff-only origin/main`。**ff-only 失败即停**（存在本地改动或分叉），报告用户，不要 stash 或 reset 硬来（清扫类命令只能由主 agent 执行，见用户 AGENTS.md）。
+2. **directory 源先动仓库**：上游克隆（openai-plugins、binance-skills-hub）→ `cd <path> && git fetch origin`，用 `git log --oneline HEAD..origin/main` 和 `git diff --stat HEAD..origin/main` 看落后多少、动了哪些插件，再 `git merge --ff-only origin/main`。**ff-only 失败即停**（存在本地改动或分叉），报告用户，不要 stash 或 reset 硬来（清扫类命令只能由主 agent 执行，见用户 AGENTS.md）。skills-misc → 自建变更直接 commit（见上）。
 3. **刷新市场索引**：`plugins marketplace update <市场名>`，github 源从这里直接开始。
 4. **逐个更新已装插件**：按 `installed_plugins.json` 过滤出该市场的插件，`plugins update <插件名>`；输出 "already up to date" 属正常结果，不是错误。
 5. **验证**（见下），全部通过才算完成。
@@ -29,8 +33,8 @@ description: Use when asked to upgrade or update zcode plugin marketplaces or in
 ## 验证清单
 
 - `plugins list`：相关插件为 `[enabled]`，skills 计数与插件内容匹配。
-- directory 源：市场条目数与仓库实际内容核对。openai-plugins 已知基线：**清单 65 条 = 62 个 `plugins/` 本地目录 + 2 条 CrowdStrike 外部市场引用（source 为空）+ 1 条 qodo（指向不存在的 `codex-packages/qodo`，上游 2026-09-08 引入时就坏，非升级造成）**。数字对不上先查上游 diff，别误判成自己搞坏。
-- git 侧：`git log -1` 到预期提交；`git status --short` 里只出现上述两个 untracked 生成目录属正常。
+- directory 源：市场条目数与仓库实际内容核对。已知基线：openai-plugins **65 条**（62 个 `plugins/` 本地目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；skills-misc **4 条**；binance-skills-hub **21 条**（`skills/*/*/` 全量）。数字对不上先查上游 diff，别误判成自己搞坏。
+- git 侧：`git log -1` 到预期提交；`git status --short` 里 untracked 只出现已知生成物（openai-plugins 两个子目录清单、binance-skills-hub 根级 marketplace.json）属正常。
 
 ## 回退
 
