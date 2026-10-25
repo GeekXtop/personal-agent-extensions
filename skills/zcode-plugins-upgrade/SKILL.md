@@ -41,7 +41,7 @@ uv run --no-project python update-sources.py openai-plugins binance-skills-hub  
 1. **清单位置**：`marketplace add <目录>` 认「仓库根或 `.claude-plugin/` 子目录」的 marketplace.json；两处皆无则报 not found。`add <清单文件>` 注册 file 源可用，但 `plugins[].source` 基准 = 清单所在目录（directory 源 = 仓库根）——新市场一律「根级清单 + directory 源」。
 2. **纯合集插件还需插件级清单**：条目目录里无 `.zcode-plugin/.claude-plugin/.codex-plugin` 任一 `plugin.json`，install 后 `plugins list` 报 `plugin_manifest_not_found`。修法：给技能目录补最小 `.zcode-plugin/plugin.json`（binance 由脚本自动补），**且必须带 `version`**——GUI 详情页的版本号读的是这份插件清单，缺省显示 0.0.0（注册表与 CLI 显示正常也会中招）。
 3. **插件启用状态权威源**是 `~/.zcode/cli/config.json` 的 `plugins.enabledPlugins`；GUI 与 CLI 状态分裂时以 config 为准。
-4. **GUI 会把仓库根的插件声明（`.codex-plugin/plugin.json`、`package.json` 的 `skills` 字段）也渲染成市场条目**——marketplace 条目粒度若与根声明粒度不一致（如拆 4 条 vs 整仓声明），GUI 出现幽灵条目。保持两者同粒度（skills-misc 整仓单条）即消除。
+4. **GUI 会把仓库根的插件声明（`.codex-plugin/plugin.json`、`package.json` 的 `skills` 字段）也渲染成市场条目**——marketplace 条目粒度若与根声明粒度不一致（如拆 4 条 vs 整仓声明），GUI 出现幽灵条目。建仓二选一：**纯市场仓**（多插件：根只放清单、不放任何插件级声明，每插件子目录自带 plugin.json，官方市场同款）或**整仓插件仓**（需给 CC/Codex 整仓安装：根声明 + 清单单条同粒度）。skills-misc 属后者；binance-skills-hub 21 条属前者。
 5. **`marketplace update` 即刷新 cache 内容**（directory 源重读实体）；`plugins update` 按版本号比较——内容变了版本没 bump 会误报 already up to date。
 
 ## 验证基线
