@@ -21,6 +21,8 @@ description: Use when asked to upgrade or update zcode plugin marketplaces or in
     - **binance-skills-hub**：上游克隆（github.com/binance/binance-skills-hub，纯合集**无官方市场清单**）。zcode 只装 binance-agentic-wallet；dsh 不用它。市场清单是本地生成的 `marketplace.json`（**仓库根**，untracked）：21 条 = `skills/*/*/` 全部 SKILL.md 目录。升级=`git pull` → 若有新技能目录需重新生成清单（扫 frontmatter 生成 plugins[] 的脚本思路）→ `marketplace update` → `plugins update`。
   - `claude-plugins-official` 在 skill-repos 另有克隆，**只服务 dsh**（`plugins/frontend-design/skills` 与 `plugins/skill-creator/skills` 两条 LIVE 引用）；zcode 侧该市场保持 github 源自动拉取，互不影响。zcode 不装这两个插件（曾装过又卸，cache 残属正常）。
 - **0.17.0 添加市场的清单规则（实测坑）**：`marketplace add <目录>` 只认**仓库根的 marketplace.json**；放 `.zcode-plugin/` 或 `.claude-plugin/` 子目录里会报 "Marketplace manifest not found"（openai-plugins 的子目录清单能用于 update 是因为注册表已存在，add 时代不同）。`add <清单文件路径>` 可注册为 file 源，但 file 源下 `plugins[].source` 的相对路径基准是**清单所在目录**，与 directory 源（基准=仓库根）不同——新市场一律用「根级清单 + directory 源」。
+- **纯合集仓库的插件还需插件级清单**：marketplace 条目指向的目录里若无 `.zcode-plugin/plugin.json` / `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json` 任一，install 后 `plugins list` 报 `plugin_manifest_not_found`（openai-plugins 不报是因为上游自带 `.codex-plugin/`）。修法：在克隆里给该技能目录补最小 `.zcode-plugin/plugin.json`（`{"name": "<技能名>", "skills": ["./"]}`，untracked 生成物）。binance-agentic-wallet 已如此处理。
+- **插件启用状态的权威源**是 `~/.zcode/cli/config.json` 的 `plugins.enabledPlugins`（`插件@市场: true/false`）；`plugins list` 对 skills-misc 会折叠显示成单个 `skills-misc@skills-misc [disabled]`（显示假象），以 config.json 为准。
 
 ## 升级流程
 
