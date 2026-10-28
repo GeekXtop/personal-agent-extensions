@@ -3,6 +3,7 @@ Vendor 来源：RichardLitt/standard-readme 仓库的 spec.md（MIT，与技能�
 上游：https://github.com/RichardLitt/standard-readme
 版本：main @ 5d18ad4db6a3（2026-10-28 vendor）
 本文件是时点快照：上游变更不会自动进来，人工审核后再重拷。
+本仓只取结构骨架：下文所有 Required/合规措辞一律让位于 SKILL.md Task 7 与项目约定。
 同步检查：curl -s https://raw.githubusercontent.com/RichardLitt/standard-readme/main/spec.md | diff - skills/create-readme/references/standard-readme-spec.md
 -->
 
