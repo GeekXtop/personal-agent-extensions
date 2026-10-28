@@ -1,6 +1,6 @@
 ---
 name: create-readme
-description: 用户要求为当前项目创建或重写 README.md、把仓库整理成 GitHub 项目主页介绍时使用。vendor 自 github/awesome-copilot（MIT），正文未改动，frontmatter 描述按本仓约定改写。
+description: 用户要求为当前项目创建或重写 README.md、把仓库整理成 GitHub 项目主页介绍时使用。vendor 自 github/awesome-copilot（MIT）；本仓补丁共两处——frontmatter 描述改写为触发式、Task 第 7 条指向 vendored 的 standard-readme 规范（references/standard-readme-spec.md），其余正文与上游逐字一致。
 ---
 
 ## Role
