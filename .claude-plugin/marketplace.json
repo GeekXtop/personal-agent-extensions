@@ -24,9 +24,9 @@
       "source": "./skills/opencode-free"
     },
     {
-      "name": "zcode-plugins-upgrade",
-      "description": "升级 zcode 插件市场与已装插件：统一脚本、市场地图、清单规则与验证基线",
-      "source": "./skills/zcode-plugins-upgrade"
+      "name": "skill-repos-upgrade",
+      "description": "升级共享 skill-repos 仓库与已装插件：统一脚本、市场地图、清单规则与验证基线；dsh 侧 live 消费可触发同一脚本",
+      "source": "./skills/skill-repos-upgrade"
     },
     {
       "name": "create-readme",
