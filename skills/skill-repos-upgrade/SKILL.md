@@ -14,9 +14,11 @@ zcode 侧注册表：`~/.zcode/cli/plugins/known_marketplaces.json`（市场与 
 **统一升级入口**（所有 directory 市场一步到位）：
 
 ```bash
-cd "E:/Developer/01-GeekXtop/_AI/skill-repos" && uv run --no-project python update-sources.py      # 全部
-uv run --no-project python update-sources.py openai-plugins binance-skills-hub                     # 指定
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/skill-repos/skills-misc/skills/skill-repos-upgrade/scripts/update-sources.py"            # 全部
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/skill-repos/skills-misc/skills/skill-repos-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定
 ```
+
+脚本随本技能分发（`scripts/update-sources.py`，git 托管于 skills-misc 仓），路径锚定 `__file__`，从任意目录、任意 harness 会话执行等价。
 
 脚本职责：上游克隆 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐；各 directory 市场 `marketplace update` 与已装插件 `plugins update`；obsidian 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；skills-misc 的未提交提醒 + validator。
 
