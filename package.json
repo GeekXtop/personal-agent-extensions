@@ -1,7 +1,7 @@
 {
   "name": "skills-misc",
   "version": "0.1.0",
-  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。",
+  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能，含第三方 vendor 技能。",
   "type": "module",
   "license": "MIT",
   "repository": {

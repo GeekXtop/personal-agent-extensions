@@ -28,7 +28,7 @@ skills-misc/
 - **目录保持扁平，禁止分层。** DSH 不递归扫描嵌套的 `**/SKILL.md`，一旦按主题分目录，DSH 侧立刻看不到技能。分组请写进 marketplace 清单。
 - 脚本只用标准库，运行方式 `uv run --no-project python <script>`，不装依赖、不用全局 pip。
 - 若技能读写本机既有数据（例如别的客户端/工具的会话库、缓存、配置文件），**默认只读打开**，并用测试钉住"目标文件字节与目录清单均未变化"。
-- 不带第三方内容；本仓技能全部是第一方原创，因此用仓级 `LICENSE`，不逐技能放 `LICENSE.txt`。
+- 第三方内容按 **vendor** 形态准入（2026-10-28 起）：SKILL.md 正文尽量保持上游原样（frontmatter `description` 按本仓约定改写为触发式），技能目录自带 `LICENSE.txt`（上游许可原文 + 来源注记）；第一方原创技能仍只用仓级 `LICENSE`，不放 `LICENSE.txt`。
 
 ## 版本策略
 
@@ -67,3 +67,4 @@ claude plugin validate --strict      # Claude Code 生态标准校验器
 | 技能 | 作用 |
 |---|---|
 | `zcode-session` | 只读读取 ZCode 的会话库（`~/.zcode/cli/db/db.sqlite`）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown |
+| `create-readme` | 为当前项目创建或重写 README.md（vendor 自 [github/awesome-copilot](https://github.com/github/awesome-copilot)，MIT）：参考四个优秀范例、GFM 与 admonition 语法、克制 emoji |

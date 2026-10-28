@@ -1,7 +1,7 @@
 {
   "name": "skills-misc",
   "version": "0.1.0",
-  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。",
+  "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能，含第三方 vendor 技能。",
   "repository": "https://github.com/GeekXtop/skills-misc",
   "skills": [
     {
@@ -23,6 +23,11 @@
       "name": "zcode-plugins-upgrade",
       "path": "skills/zcode-plugins-upgrade",
       "description": "升级 zcode 插件市场与已装插件：directory/github 源分叉流程、openai-plugins 克隆与 junction 布局、验证清单与回退。"
+    },
+    {
+      "name": "create-readme",
+      "path": "skills/create-readme",
+      "description": "为当前项目创建或重写 README.md（vendor 自 github/awesome-copilot）：参考四个优秀范例、GFM 与 GitHub admonition 语法、克制 emoji。"
     }
   ]
 }

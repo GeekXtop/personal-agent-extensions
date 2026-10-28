@@ -5,7 +5,7 @@
     "url": "https://github.com/GeekXtop"
   },
   "metadata": {
-    "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能。"
+    "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能，含第三方 vendor 技能（各自带 LICENSE 与来源注记）。"
   },
   "plugins": [
     {
@@ -27,6 +27,11 @@
       "name": "zcode-plugins-upgrade",
       "description": "升级 zcode 插件市场与已装插件：统一脚本、市场地图、清单规则与验证基线",
       "source": "./skills/zcode-plugins-upgrade"
+    },
+    {
+      "name": "create-readme",
+      "description": "为当前项目创建或重写 README.md：按资深开源工程师视角参考四个优秀范例，GFM 与 GitHub admonition 语法、克制 emoji、LICENSE/CONTRIBUTING 留给专属文件（vendor 自 github/awesome-copilot）",
+      "source": "./skills/create-readme"
     }
   ]
 }
