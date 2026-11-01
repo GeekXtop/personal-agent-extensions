@@ -455,3 +455,7 @@ def apply_antigravity(path: Path, rendered: dict, managed: set[str], write: bool
         cfg["mcpServers"] = new_servers
         atomic_write(path, _json_dumps(cfg))
     return "\n".join(changes)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

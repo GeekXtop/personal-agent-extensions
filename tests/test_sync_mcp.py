@@ -533,6 +533,18 @@ class TestAtomicWriteFreshDir(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), '{"mcpServers": {}}\n')
 
 
+class TestConsoleEntry(unittest.TestCase):
+    def test_script_help_runs_as_console_command(self):
+        import subprocess
+        import sys
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "sync_mcp.py"), "--help"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("usage:", proc.stdout)
+
+
 class TestMainCli(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
