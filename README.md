@@ -67,5 +67,9 @@ claude plugin validate --strict      # Claude Code 生态标准校验器
 
 | 技能 | 作用 |
 |---|---|
+| `antigravity-session` | 只读读取 Antigravity 会话库（`~/.gemini/antigravity/`）：列会话、按标题与内容 FTS 搜索、渲染逐字记录、导出 Markdown |
 | `zcode-session` | 只读读取 ZCode 的会话库（`~/.zcode/cli/db/db.sqlite`）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown |
+| `dsh-session` | 只读读取 DSH 的会话库（`~/.dsh/sessions/`）：列会话、全文扫描搜索、渲染对话与工具调用、导出 Markdown |
+| `opencode-free` | 通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定 |
+| `agent-extensions-upgrade` | 升级共享 agent-extensions 仓库与插件市场：统一脚本、市场地图、清单规则与验证基线 |
 | `create-readme` | 为当前项目创建或重写 README.md（vendor 自 [github/awesome-copilot](https://github.com/github/awesome-copilot)，MIT）：参考四个优秀范例、GFM 与 admonition 语法、克制 emoji |

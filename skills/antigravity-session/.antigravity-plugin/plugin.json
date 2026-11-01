@@ -1,0 +1,7 @@
+{
+  "name": "antigravity-session",
+  "displayName": "Antigravity Session Reader",
+  "version": "0.1.0",
+  "description": "只读读取 Antigravity 会话库（~/.gemini/antigravity/）：列会话、按标题与内容 FTS 搜索、渲染逐字记录、导出 Markdown。",
+  "category": "Developer Tools"
+}

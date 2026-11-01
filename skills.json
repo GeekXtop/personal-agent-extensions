@@ -15,6 +15,11 @@
       "description": "只读读取 DSH 的会话库（~/.dsh/sessions 的 zstd JSONL 与 session-query.db 索引）：列会话、全文扫描搜索、渲染对话与工具调用、导出 Markdown。"
     },
     {
+      "name": "antigravity-session",
+      "path": "skills/antigravity-session",
+      "description": "只读读取 Antigravity 会话库（~/.gemini/antigravity/）：列会话、按标题与内容 FTS 搜索、渲染逐字记录、导出 Markdown。"
+    },
+    {
       "name": "opencode-free",
       "path": "skills/opencode-free",
       "description": "通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定。"
