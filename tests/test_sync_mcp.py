@@ -225,6 +225,18 @@ class TestLoadCanonical(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, self.assertRaisesRegex(SyncError, "mcp.json"):
             load_canonical(Path(td))
 
+    def test_non_dict_root_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "mcp.json"
+            p.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(SyncError, "JSON object"):
+                load_canonical(Path(td))
+
+    def test_non_dict_entry_rejected(self):
+        bad = canonical(servers={"byob": "invalid"})
+        with tempfile.TemporaryDirectory() as td, self.assertRaisesRegex(SyncError, "byob"):
+            load_canonical(write_canonical(Path(td), bad))
+
 
 class TestLoadSecrets(unittest.TestCase):
     def test_missing_file_returns_empty(self):
@@ -524,6 +536,16 @@ class TestApplyDsh(unittest.TestCase):
             apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
         self.assertEqual(path.read_bytes(), before)
 
+    def test_normalizes_crlf_bom_only_drift(self):
+        # 先同步一次，再从外部把文件改回 CRLF（逻辑内容不变）→ 必须重写为 LF 并报变更
+        path = write_dsh_fixture(self.td, dsh_fixture_lines())
+        apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        synced = path.read_bytes()
+        path.write_bytes(synced.replace(b"\n", b"\r\n"))
+        summary = apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        self.assertTrue(summary, "CRLF-only drift must be reported, not up-to-date")
+        self.assertNotIn(b"\r", path.read_bytes())
+
 
 class TestAtomicWriteFreshDir(unittest.TestCase):
     def test_creates_missing_parent_dirs(self):
@@ -612,6 +634,15 @@ class TestMainCli(unittest.TestCase):
         self.run_main("--write", secrets={})
         for p in self.paths.values():
             self.assertNotIn(b"${CONTEXT7_API_KEY}", p.read_bytes())
+
+    def test_write_preflight_blocks_partial_application(self):
+        # dsh-web 不可读（文件被删）→ 预检失败 → zcode/antigravity 不得先被写入
+        self.paths["dsh-web"].unlink()
+        before = {k: p.read_bytes() for k, p in self.paths.items() if p.exists()}
+        code, out = self.run_main("--write", secrets=FAKE_SECRETS)
+        self.assertEqual(code, 2)
+        after = {k: p.read_bytes() for k, p in self.paths.items() if p.exists()}
+        self.assertEqual(after, before, "no target may change when preflight fails")
 
 
 if __name__ == "__main__":

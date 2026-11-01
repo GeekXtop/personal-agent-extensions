@@ -37,10 +37,14 @@ def load_canonical(repo: Path) -> dict:
         raise SyncError(f"canonical source not found: {path}")
     except json.JSONDecodeError as exc:
         raise SyncError(f"mcp.json is not valid JSON: {exc}")
+    if not isinstance(raw, dict):
+        raise SyncError("mcp.json must be a JSON object")
     servers = raw.get("servers")
     if not isinstance(servers, dict) or not servers:
         raise SyncError("mcp.json must contain a non-empty 'servers' object")
     for name, entry in servers.items():
+        if not isinstance(entry, dict):
+            raise SyncError(f"server {name}: entry must be a JSON object")
         if not NAME_RE.match(name):
             raise SyncError(f"server {name!r}: name must match {NAME_RE.pattern}")
         if entry.get("type") not in ("stdio", "http"):
@@ -173,10 +177,12 @@ def render_dsh_entries(canon: dict, secrets: dict, profile: str) -> list[str]:
 
 
 def render_all(canon: dict, secrets: dict) -> tuple[dict[str, object], dict[str, str]]:
-    """Per-server placeholder resolution so one bad secret blocks only itself.
+    """Resolve placeholders per server so the error can name each offender.
 
-    Returns (payloads, errors): payloads maps target → renderer output built
-    from the servers that resolved; errors maps server → message.
+    NOTE: errors is NOT a per-server degradation signal — main() aborts the
+    whole run when errors is non-empty, and `payloads` must never be consumed
+    in that state (a managed-but-unrendered server would look "deselected"
+    and get deleted from target configs).
     """
     resolved: dict[str, dict] = {}
     errors: dict[str, str] = {}
@@ -240,13 +246,19 @@ def main(argv: list[str] | None = None, *, paths: dict[str, Path] | None = None,
                   file=sys.stderr)
         return 2
     target_paths = paths if paths is not None else DEFAULT_PATHS
+    apply_args = [
+        (apply_zcode, target_paths["zcode"], payloads["zcode"]),
+        (apply_dsh, target_paths["dsh-web"], payloads["dsh-web"]),
+        (apply_dsh, target_paths["dsh-desktop"], payloads["dsh-desktop"]),
+        (apply_antigravity, target_paths["antigravity"], payloads["antigravity"]),
+    ]
     try:
-        texts = [
-            apply_zcode(target_paths["zcode"], payloads["zcode"], managed, args.write),
-            apply_dsh(target_paths["dsh-web"], payloads["dsh-web"], managed, args.write),
-            apply_dsh(target_paths["dsh-desktop"], payloads["dsh-desktop"], managed, args.write),
-            apply_antigravity(target_paths["antigravity"], payloads["antigravity"], managed, args.write),
-        ]
+        # 预检：write 前先全端干跑一遍，任一端不可读/损坏则整体拒绝，不留部分落盘
+        for fn, path, payload in apply_args:
+            fn(path, payload, managed, write=False)
+        texts = []
+        for fn, path, payload in apply_args:
+            texts.append(fn(path, payload, managed, write=args.write))
     except SyncError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -388,7 +400,15 @@ def apply_dsh(path: Path, entry_lines: list[str], managed: set[str], write: bool
 
     if swept:
         action += f", swept {swept} stray entr{'y' if swept == 1 else 'ies'}"
-    changes = [] if ("\n".join(out) + "\n" == raw) else [action]
+    if "\n".join(out) + "\n" == raw:
+        raw_bytes = path.read_bytes()
+        changes = (
+            ["normalize CRLF/BOM"]
+            if (b"\r" in raw_bytes or raw_bytes.startswith(b"\xef\xbb\xbf"))
+            else []
+        )
+    else:
+        changes = [action]
     if changes and write:
         atomic_write(path, "\n".join(out) + "\n")
     return "\n".join(changes)
