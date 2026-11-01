@@ -16,8 +16,11 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 
 from scripts.sync_mcp import (  # noqa: E402
+    DSH_BEGIN,
+    DSH_END,
     SyncError,
     apply_antigravity,
+    apply_dsh,
     apply_zcode,
     atomic_write,
     load_canonical,
@@ -376,6 +379,122 @@ class TestApplyAntigravity(unittest.TestCase):
             apply_antigravity(path, rendered, {"context7"}, write=True)
             out = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(set(out["mcpServers"]), {"legacy"})
+
+
+def dsh_fixture_lines() -> list[str]:
+    return [
+        "# patch header",
+        "- insert:",
+        "    # -- MCP 客户端 --",
+        "    - id: mcp-context7",
+        "      name: '@deepseek-ai/dsh-mcp-client'",
+        "      config:",
+        "        transport: streamable-http",
+        "        serverName: context7",
+        "        url: https://old.example/mcp",
+        "        headers:",
+        "          Authorization: 'Bearer OLDFORGERY'",
+        "    # -- BYOB --",
+        "    - id: mcp-byob",
+        "      name: '@deepseek-ai/dsh-mcp-client'",
+        "      config:",
+        "        transport: stdio",
+        "        serverName: byob",
+        "        command: 'E:\\old\\tsx.exe'",
+        "        args: [ 'E:\\old\\byob-mcp.ts' ]",
+        "        env:",
+        "          BYOB_ALLOW_EVAL: '1'",
+        "    # -- Playwright --",
+        "    - id: mcp-playwright",
+        "      name: '@deepseek-ai/dsh-mcp-client'",
+        "      config:",
+        "        transport: stdio",
+        "        serverName: playwright",
+        "        command: npx",
+        "        args: [ '-y', '@playwright/mcp@latest', '--isolated' ]",
+    ]
+
+
+def write_dsh_fixture(td: Path, lines: list[str], *, crlf=False, bom=False) -> Path:
+    path = td / "cordis.patch.yml"
+    data = ("\n".join(lines) + "\n").encode("utf-8")
+    if crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if bom:
+        data = b"\xef\xbb\xbf" + data
+    path.write_bytes(data)
+    return path
+
+
+DSH_MANAGED = {"byob", "context7"}
+DSH_LINES = render_dsh_entries(CANON, FAKE_SECRETS, "dsh-web")
+
+
+class TestApplyDsh(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_first_run_replaces_handwritten_and_keeps_unmanaged(self):
+        path = write_dsh_fixture(self.td, dsh_fixture_lines())
+        summary = apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        self.assertTrue(summary)
+        text = path.read_text(encoding="utf-8")
+        begin, end = text.index(DSH_BEGIN), text.index(DSH_END)
+        block = text[begin:end]
+        self.assertIn("command: 'E:\\dev\\tsx.exe'", block)
+        self.assertIn("id: mcp-byob", block)
+        self.assertIn("id: mcp-context7", block)
+        self.assertNotIn("https://old.example", text)
+        self.assertNotIn("E:\\old\\tsx.exe", text)
+        self.assertNotIn("OLDFORGERY", text)
+        # 旧条目的紧邻注释一并清除；非受管注释与条目原样保留
+        self.assertNotIn("-- MCP 客户端 --", text)
+        self.assertNotIn("# -- BYOB --", text)
+        self.assertIn("# -- Playwright --", text)
+        self.assertIn("    - id: mcp-playwright", text)
+        self.assertIn("'@playwright/mcp@latest'", text)
+
+    def test_check_mode_does_not_write(self):
+        path = write_dsh_fixture(self.td, dsh_fixture_lines())
+        before = path.read_bytes()
+        summary = apply_dsh(path, DSH_LINES, DSH_MANAGED, write=False)
+        self.assertTrue(summary)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_idempotent_second_run_is_noop(self):
+        path = write_dsh_fixture(self.td, dsh_fixture_lines())
+        apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        first = path.read_bytes()
+        summary = apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        self.assertEqual(summary, "")
+        self.assertEqual(path.read_bytes(), first)
+
+    def test_sweep_stray_outside_markers(self):
+        lines = dsh_fixture_lines() + [
+            "    # -- BYOB stray 复制 --",
+            "    - id: mcp-byob",
+            "      name: '@deepseek-ai/dsh-mcp-client'",
+            "      config:",
+            "        command: 'E:\\stray\\tsx.exe'",
+        ]
+        path = write_dsh_fixture(self.td, lines)
+        apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        text = path.read_text(encoding="utf-8")
+        self.assertNotIn("E:\\stray\\tsx.exe", text)
+        self.assertNotIn("BYOB stray", text)
+        self.assertEqual(text.count("- id: mcp-byob"), 1)
+
+    def test_lf_output_no_bom_even_from_crlf_bom_input(self):
+        path = write_dsh_fixture(self.td, dsh_fixture_lines(), crlf=True, bom=True)
+        apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        raw = path.read_bytes()
+        self.assertNotIn(b"\r", raw)
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
+        self.assertIn(b"\n    - id: mcp-playwright", raw)
 
 
 if __name__ == "__main__":
