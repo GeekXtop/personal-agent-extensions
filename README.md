@@ -25,6 +25,7 @@ personal-agent-extensions/
 
 - 技能 = `skills/<name>/SKILL.md`；`name` 必须等于目录名，且只含小写字母、数字、连字符。
 - frontmatter 只用**单行标量**（`name`、`description` 各一行）；校验器不解析多行 YAML。
+- **市场元数据跨市场一致**：短描述 `description` 在 skills.json、marketplace.json、`.zcode-plugin/` 与 `.antigravity-plugin/` 四处逐字一致；展示名 `displayName` 写在 marketplace.json（zcode 读 listing.displayName，缺失退化为主名）与 `.antigravity-plugin/plugin.json` 两处、逐字一致——均由校验器红线锁定。`.zcode-plugin/plugin.json` 不写 `displayName`（官方清单无此字段）。SKILL.md frontmatter 的 `description` 是触发式描述，另一风格，不参与比较。
 - **目录保持扁平，禁止分层。** DSH 不递归扫描嵌套的 `**/SKILL.md`，一旦按主题分目录，DSH 侧立刻看不到技能。分组请写进 marketplace 清单。
 - 脚本只用标准库，运行方式 `uv run --no-project python <script>`，不装依赖、不用全局 pip。
 - 若技能读写本机既有数据（例如别的客户端/工具的会话库、缓存、配置文件），**默认只读打开**，并用测试钉住"目标文件字节与目录清单均未变化"。

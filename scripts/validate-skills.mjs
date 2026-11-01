@@ -6,7 +6,10 @@
 // Sources of truth: skills/<name>/SKILL.md frontmatter, skills.json,
 // .claude-plugin/marketplace.json, skills/<name>/.zcode-plugin/plugin.json,
 // skills/<name>/.antigravity-plugin/plugin.json. 其中 description 在除 SKILL.md
-// 外的四处清单中必须逐字一致（分区 6；SKILL.md 的是触发式描述，不参与比较）。
+// 外的四处清单中必须逐字一致（分区 6；SKILL.md 的是触发式描述，不参与比较）；
+// displayName 只在 marketplace listing 与 .antigravity-plugin 两处成对出现、必须
+// 一致（分区 7）——zcode 的展示名读 listing.displayName、缺失时退化为主名，
+// .zcode-plugin/plugin.json 官方清单无此字段，不写。
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -25,6 +28,14 @@ const descriptions = new Map()
 function recordDescription(name, source, value) {
   if (!descriptions.has(name)) descriptions.set(name, {})
   descriptions.get(name)[source] = value
+}
+
+// 展示名收集：displayName 只在 marketplace listing 与 .antigravity-plugin 两处成对出现，见分区 7
+const displayNames = new Map()
+
+function recordDisplayName(name, source, value) {
+  if (!displayNames.has(name)) displayNames.set(name, {})
+  displayNames.get(name)[source] = value
 }
 
 function readJson(rel) {
@@ -145,6 +156,11 @@ if (marketplace !== undefined) {
       } else {
         recordDescription(plugin.name, 'marketplace', plugin.description)
       }
+      if (typeof plugin.displayName !== 'string' || plugin.displayName.trim() === '') {
+        fail(`marketplace.json: ${plugin.name} 缺少 displayName（市场列表展示名，zcode 读 listing.displayName，缺失时退化为主名）`)
+      } else {
+        recordDisplayName(plugin.name, 'marketplace', plugin.displayName)
+      }
       if (covered.has(plugin.name)) fail(`marketplace.json: 技能 ${plugin.name} 被重复收录`)
       covered.add(plugin.name)
     }
@@ -185,6 +201,11 @@ for (const name of skills.keys()) {
     } else {
       recordDescription(name, 'antigravity', pluginAgy.description)
     }
+    if (typeof pluginAgy.displayName !== 'string' || pluginAgy.displayName.trim() === '') {
+      fail(`${relAgy}: 缺少 displayName（Antigravity 详情页展示名）`)
+    } else {
+      recordDisplayName(name, 'antigravity', pluginAgy.displayName)
+    }
   }
 }
 
@@ -211,6 +232,14 @@ for (const [name, values] of descriptions) {
     .map(([key, label]) => `    ${label.replaceAll('<name>', name)}: ${JSON.stringify(values[key])}`)
     .join('\n')
   fail(`描述不一致 ${name}：同一技能的 description 在四处清单中必须逐字全等 —\n${listing}`)
+}
+
+// 7. 展示名一致性 — displayName 在 marketplace listing 与 .antigravity-plugin 两处必须逐字全等
+// （缺失/为空已在分区 3、4 报错，这里只比较两处齐全的技能。）
+for (const [name, values] of displayNames) {
+  if (values.marketplace === undefined || values.antigravity === undefined) continue
+  if (values.marketplace === values.antigravity) continue
+  fail(`展示名不一致 ${name}：marketplace.json 的 displayName 必须与 .antigravity-plugin/plugin.json 逐字全等 —\n    .claude-plugin/marketplace.json: ${JSON.stringify(values.marketplace)}\n    skills/${name}/.antigravity-plugin/plugin.json: ${JSON.stringify(values.antigravity)}`)
 }
 
 const scope = `${skills.size} 个技能 / ${marketplace?.plugins?.length ?? 0} 个插件条目`
