@@ -72,13 +72,20 @@ Antigravity 文档另有 `plugins/<name>/mcp_config.json` 插件级形态（本�
 - **Antigravity**：整体重写 `~/.gemini/config/mcp_config.json`（该文件现为空、无手写内容；schema 即 `mcpServers` map）；写前同样 .bak。context7 鉴权按「待决点」结论生成。
 - 受管名单 = `mcp.json` 里 `targets` 覆盖该端的 server 集合；某端被移出 targets 的 server 由生成器删除对应条目（zcode/antigravity 删键，DSH 删标记对内条目）。
 
-### 4. 待决点（交稿时问用户，二选一后开工）
+### 4. Antigravity 细节（已定，2026-11-02 由 Antigravity 侧第二会话源级验证）
 
-**context7 在 Antigravity 的鉴权**——官方 schema 未列 headers 字段，三选一：
+**context7 鉴权 = C 案（headers 直写）**：Antigravity Language Server 的 `McpServerSpec` 对 Streamable HTTP **原生支持 `headers` 字典**（官方文档未列但底层支持），生成器直接产出：
 
-- **C（推荐先做）**：实测生成 `headers` 键写入 mcp_config.json，Antigravity UI（Additional Options > MCP Servers）验证是否连通带鉴权。成本一次实测。
-- **A（C 失败的落点）**：Antigravity 侧 context7 走 keyless（`{url}` 不带鉴权；context7 无 key 可用，仅限流更低）——事实源 `targets` 不含鉴权差异，生成器按端模板降级。
-- **B（否决备选）**：`mcp-remote` stdio 桥带 Authorization——为一个 server 加一跳进程 + 一个 npm 依赖，不值。
+```json
+"context7": {
+  "url": "https://mcp.context7.com/mcp",
+  "headers": { "Authorization": "Bearer ${CONTEXT7_API_KEY}" }
+}
+```
+
+实施第一步仍做连通实测兜底，含**置错验证法**：换成非法 token 应见 401 变红、换回真 key 恢复绿——证明头确实被加载发出，而非匿名连通假绿。
+
+**双实例冲突（本会话新发现）**：Antigravity 已装 context7 插件（`~/.gemini/config/plugins/context7/mcp_config.json`，keyless `serverUrl`；市场缓存另有一份 `~/.gemini/antigravity/cache/marketplaces/.../context7/`）。全局 `mcp_config.json` 与插件同名 `context7` 会双实例加载（插件侧工具命名空间实测为 `context7_context7`）。**决策：全局 `mcp_config.json` 是 Antigravity 侧唯一受管落点；context7 插件应在 Antigravity UI 停用/卸载**（插件自带配置是市场管理产物，手改会被插件更新覆盖，不作落点）。不卸载不破坏功能，只是工具重复列出——列入落盘后 setup 清单，由用户在 UI 操作。
 
 ### 5. 留给 builder 的部分
 
@@ -89,7 +96,7 @@ Antigravity 文档另有 `plugins/<name>/mcp_config.json` 插件级形态（本�
 ## 验证计划
 
 1. **生成器红绿**：先在临时副本（%TEMP% 下拷贝的三份配置 + 两份 yml）上跑 `--write`，断言：受管条目正确、非受管内容字节不变（对照副本哈希）、DSH 标记对外的条目原样。红：篡改副本注入旧值/多余键，跑 --check 必须报 diff。
-2. **落盘**：真实配置 `--check` 看预期 diff → `--write` → 三端连通性人工验证（zcode 新会话 `mcp__byob__*` 可调、DSH 启动无 duplicate loader entry、Antigravity MCP Servers UI 显示 connected）。
+2. **落盘**：真实配置 `--check` 看预期 diff → `--write` → 四端连通性人工验证（zcode 新会话 `mcp__byob__*` 与 `mcp__context7__*` 可调、DSH web/desktop 启动无 duplicate loader entry、Antigravity MCP Servers UI 绿灯 + 置错验证法确认鉴权生效）＋ setup 清单：Antigravity UI 停用 context7 插件（避免双实例）。
 3. **secrets 缺失行为**：无 secrets.json 且无环境变量时 `--write` 拒绝渲染 context7（报错不落盘），byob 正常。
 4. **回退演练**：三份 .bak 各还原一次，确认单文件回退可行。
 
