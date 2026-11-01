@@ -1,5 +1,5 @@
 ---
-name: skill-repos-upgrade
+name: agent-extensions-upgrade
 description: Use when asked to upgrade or update the shared agent-extensions repos (formerly skill-repos), zcode plugin marketplaces, or installed plugins — from any harness (zcode or dsh; "升级插件仓库/插件市场/agent-extensions/skill-repos", update plugins, marketplace update, 同步上游), when a marketplace's upstream repo gained new commits, or when a plugin update behaves unexpectedly and the failure shape needs diagnosis. Covers the directory-sourced vs github-sourced fork, the unified update script (update-sources.py), cross-harness consumption (zcode cache refresh vs dsh live read), and known manifest quirks. NOT for installing a brand-new plugin for the first time or authoring new skills.
 ---
 
@@ -14,8 +14,8 @@ zcode 侧注册表：`~/.zcode/cli/plugins/known_marketplaces.json`（市场与 
 **统一升级入口**（所有 directory 市场一步到位）：
 
 ```bash
-uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py"            # 全部
-uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py"            # 全部
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定
 ```
 
 脚本随本技能分发（`scripts/update-sources.py`，git 托管于 personal-agent-extensions 仓），路径锚定 `__file__`，从任意目录、任意 harness 会话执行等价。
@@ -50,7 +50,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 
 ## 验证基线
 
-- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **5**（纯市场仓，一技能一插件：zcode-session、dsh-session、opencode-free、skill-repos-upgrade、create-readme）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
+- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **5**（纯市场仓，一技能一插件：zcode-session、dsh-session、opencode-free、agent-extensions-upgrade、create-readme）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
 - git 侧：`git log -1` 到预期提交；untracked 只该出现已知生成物（openai 的 `.claude-plugin/`、`.zcode-plugin/`；binance 的根级 `marketplace.json` 与技能目录 `.zcode-plugin/`）。
 
 ## 回退

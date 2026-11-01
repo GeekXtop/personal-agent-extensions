@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""agent-extensions 统一升级入口（2026-10-25 起取代手工流程，详见 personal-agent-extensions 的 skill-repos-upgrade 技能）。
+"""agent-extensions 统一升级入口（2026-10-25 起取代手工流程，详见 personal-agent-extensions 的 agent-extensions-upgrade 技能）。
 
 用法（Git Bash；路径锚定 __file__，与当前目录无关）：
-    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py"            # 全部
-    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定仓库
+    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py"            # 全部
+    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定仓库
 
 覆盖：
   上游克隆（fetch + 落后统计 + ff-only merge，失败即停该仓库不硬来）：
