@@ -6,6 +6,8 @@ reads the user's live harness configs or any real API key.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -25,6 +27,7 @@ from scripts.sync_mcp import (  # noqa: E402
     atomic_write,
     load_canonical,
     load_secrets,
+    main,
     render_antigravity,
     render_dsh_entries,
     render_zcode,
@@ -495,6 +498,75 @@ class TestApplyDsh(unittest.TestCase):
         self.assertNotIn(b"\r", raw)
         self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
         self.assertIn(b"\n    - id: mcp-playwright", raw)
+
+
+class TestMainCli(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = Path(self._td.name)
+        self.paths = {
+            "zcode": self.td / "config.json",
+            "dsh-web": self.td / "web.yml",
+            "dsh-desktop": self.td / "desktop.yml",
+            "antigravity": self.td / "mcp_config.json",
+        }
+        self.paths["zcode"].write_text(
+            json.dumps(zcode_fixture(), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8", newline="")
+        self.paths["dsh-web"].write_text("\n".join(dsh_fixture_lines()) + "\n",
+                                         encoding="utf-8", newline="")
+        self.paths["dsh-desktop"].write_text("\n".join(dsh_fixture_lines()) + "\n",
+                                             encoding="utf-8", newline="")
+        self.paths["antigravity"].write_text("", encoding="utf-8")
+        # 合成 canonical，避免 CLI 测试读到仓库根真实 mcp.json（真实路径会污染断言）
+        (self.td / "mcp.json").write_text(json.dumps(CANON), encoding="utf-8")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def run_main(self, *argv, secrets="MISSING"):
+        out_buf, err_buf = io.StringIO(), io.StringIO()
+        kwargs = {"paths": self.paths}
+        if secrets != "MISSING":
+            kwargs["secrets"] = secrets
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                code = main(["--repo-root", str(self.td), *argv], **kwargs)
+        return code, out_buf.getvalue() + err_buf.getvalue()
+
+    def test_check_reports_diff_exit_1(self):
+        code, out = self.run_main(secrets=FAKE_SECRETS)
+        self.assertEqual(code, 1)
+        for target in ("zcode", "dsh-web", "dsh-desktop", "antigravity"):
+            self.assertIn(target, out)
+
+    def test_write_then_check_converges(self):
+        code, out = self.run_main("--write", secrets=FAKE_SECRETS)
+        self.assertEqual(code, 0, out)
+        code, out = self.run_main(secrets=FAKE_SECRETS)
+        self.assertEqual(code, 0, out)
+        self.assertIn("up to date", out)
+        # 落盘内容抽查：zcode 受管更新、DSH marker 块、antigravity 有效 JSON
+        zc = json.loads(self.paths["zcode"].read_text(encoding="utf-8"))
+        self.assertEqual(zc["mcp"]["servers"]["byob"]["command"], "E:\\dev\\tsx.exe")
+        web = self.paths["dsh-web"].read_text(encoding="utf-8")
+        self.assertIn(DSH_BEGIN, web)
+        self.assertIn("id: mcp-playwright", web)
+        agy = json.loads(self.paths["antigravity"].read_text(encoding="utf-8"))
+        self.assertEqual(agy["mcpServers"]["context7"]["headers"]["Authorization"],
+                         "Bearer ctx7sk-FAKE")
+
+    def test_write_blocked_by_missing_secret(self):
+        before = {k: p.read_bytes() for k, p in self.paths.items()}
+        code, out = self.run_main("--write", secrets={})
+        self.assertEqual(code, 2)
+        self.assertIn("CONTEXT7_API_KEY", out)
+        self.assertEqual({k: p.read_bytes() for k, p in self.paths.items()}, before)
+
+    def test_write_blocked_by_missing_secret_does_not_leak_placeholder(self):
+        self.run_main("--write", secrets={})
+        for p in self.paths.values():
+            self.assertNotIn(b"${CONTEXT7_API_KEY}", p.read_bytes())
 
 
 if __name__ == "__main__":

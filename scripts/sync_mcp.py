@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -112,21 +114,22 @@ def _for_target(canon: dict, secrets: dict, target: str) -> list[tuple[str, dict
     return [(n, e) for n, e in resolved.items() if target in e.get("targets", [])]
 
 
+def _zcode_shape(entry: dict) -> dict:
+    return {k: v for k, v in entry.items() if k != "targets"}
+
+
+def _antigravity_shape(entry: dict) -> dict:
+    return {k: v for k, v in entry.items() if k not in ("targets", "type")}
+
+
 def render_zcode(canon: dict, secrets: dict) -> dict:
     """{name: {type, command/args/env | url/headers}} for zcode config.json."""
-    out: dict = {}
-    for name, entry in _for_target(canon, secrets, "zcode"):
-        shaped = {k: v for k, v in entry.items() if k != "targets"}
-        out[name] = shaped
-    return out
+    return {name: _zcode_shape(e) for name, e in _for_target(canon, secrets, "zcode")}
 
 
 def render_antigravity(canon: dict, secrets: dict) -> dict:
     """{"mcpServers": {name: {command/args/env | url/headers}}} — no type key."""
-    servers: dict = {}
-    for name, entry in _for_target(canon, secrets, "antigravity"):
-        shaped = {k: v for k, v in entry.items() if k not in ("targets", "type")}
-        servers[name] = shaped
+    servers = {name: _antigravity_shape(e) for name, e in _for_target(canon, secrets, "antigravity")}
     return {"mcpServers": servers}
 
 
@@ -134,34 +137,127 @@ def _yaml_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def _dsh_entry_lines(name: str, entry: dict) -> list[str]:
+    lines = [f"    - id: mcp-{name}",
+             "      name: '@deepseek-ai/dsh-mcp-client'",
+             "      config:"]
+    if entry["type"] == "stdio":
+        lines.append("        transport: stdio")
+        lines.append(f"        serverName: {name}")
+        lines.append(f"        command: {_yaml_quote(entry['command'])}")
+        args = ", ".join(_yaml_quote(a) for a in entry["args"])
+        lines.append(f"        args: [ {args} ]")
+        env = entry.get("env") or {}
+        if env:
+            lines.append("        env:")
+            for k, v in env.items():
+                lines.append(f"          {k}: {_yaml_quote(str(v))}")
+    else:
+        lines.append("        transport: streamable-http")
+        lines.append(f"        serverName: {name}")
+        lines.append(f"        url: {entry['url']}")
+        headers = entry.get("headers") or {}
+        if headers:
+            lines.append("        headers:")
+            for k, v in headers.items():
+                lines.append(f"          {k}: {_yaml_quote(str(v))}")
+    return lines
+
+
 def render_dsh_entries(canon: dict, secrets: dict, profile: str) -> list[str]:
     """4-space-indented YAML entry lines for a DSH profile's insert list."""
     lines: list[str] = []
     for name, entry in _for_target(canon, secrets, profile):
-        lines.append(f"    - id: mcp-{name}")
-        lines.append("      name: '@deepseek-ai/dsh-mcp-client'")
-        lines.append("      config:")
-        if entry["type"] == "stdio":
-            lines.append("        transport: stdio")
-            lines.append(f"        serverName: {name}")
-            lines.append(f"        command: {_yaml_quote(entry['command'])}")
-            args = ", ".join(_yaml_quote(a) for a in entry["args"])
-            lines.append(f"        args: [ {args} ]")
-            env = entry.get("env") or {}
-            if env:
-                lines.append("        env:")
-                for k, v in env.items():
-                    lines.append(f"          {k}: {_yaml_quote(str(v))}")
-        else:
-            lines.append("        transport: streamable-http")
-            lines.append(f"        serverName: {name}")
-            lines.append(f"        url: {entry['url']}")
-            headers = entry.get("headers") or {}
-            if headers:
-                lines.append("        headers:")
-                for k, v in headers.items():
-                    lines.append(f"          {k}: {_yaml_quote(str(v))}")
+        lines.extend(_dsh_entry_lines(name, entry))
     return lines
+
+
+def render_all(canon: dict, secrets: dict) -> tuple[dict[str, object], dict[str, str]]:
+    """Per-server placeholder resolution so one bad secret blocks only itself.
+
+    Returns (payloads, errors): payloads maps target → renderer output built
+    from the servers that resolved; errors maps server → message.
+    """
+    resolved: dict[str, dict] = {}
+    errors: dict[str, str] = {}
+    for name, entry in canon["servers"].items():
+        try:
+            resolved[name] = resolve_placeholders(entry, secrets)
+        except SyncError as exc:
+            errors[name] = str(exc)
+    zcode: dict = {}
+    agy: dict = {}
+    dsh: dict[str, list[str]] = {"dsh-web": [], "dsh-desktop": []}
+    for name, entry in resolved.items():
+        targets = entry.get("targets", [])
+        if "zcode" in targets:
+            zcode[name] = _zcode_shape(entry)
+        if "antigravity" in targets:
+            agy[name] = _antigravity_shape(entry)
+        for profile in ("dsh-web", "dsh-desktop"):
+            if profile in targets:
+                dsh[profile].extend(_dsh_entry_lines(name, entry))
+    payloads = {
+        "zcode": zcode,
+        "dsh-web": dsh["dsh-web"],
+        "dsh-desktop": dsh["dsh-desktop"],
+        "antigravity": {"mcpServers": agy},
+    }
+    return payloads, errors
+
+
+DEFAULT_PATHS = {
+    "zcode": Path.home() / ".zcode" / "cli" / "config.json",
+    "dsh-web": Path.home() / ".dsh" / "profiles" / "web" / "cordis.patch.yml",
+    "dsh-desktop": Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml",
+    "antigravity": Path.home() / ".gemini" / "config" / "mcp_config.json",
+}
+
+
+def main(argv: list[str] | None = None, *, paths: dict[str, Path] | None = None,
+         secrets: dict | None = None) -> int:
+    """--check (default) reports diffs and exits 1 when changes are pending;
+    --write applies them. Exit 2 on errors (bad canonical source, unresolved
+    placeholders, unreadable targets) — --write never writes on error.
+    """
+    parser = argparse.ArgumentParser(description="Sync mcp.json to harness MCP configs")
+    parser.add_argument("--write", action="store_true", help="apply changes (default: dry run)")
+    parser.add_argument("--repo-root", default=str(REPO), help="directory holding mcp.json")
+    args = parser.parse_args(argv)
+    try:
+        canon = load_canonical(Path(args.repo_root))
+        secrets = load_secrets() if secrets is None else secrets
+    except SyncError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    managed = set(canon["servers"])
+    payloads, errors = render_all(canon, secrets)
+    for name, msg in sorted(errors.items()):
+        print(f"error: server {name}: {msg}", file=sys.stderr)
+    if errors:
+        if args.write:
+            print("error: --write refused (unresolved placeholders); nothing written",
+                  file=sys.stderr)
+        return 2
+    target_paths = paths if paths is not None else DEFAULT_PATHS
+    try:
+        texts = [
+            apply_zcode(target_paths["zcode"], payloads["zcode"], managed, args.write),
+            apply_dsh(target_paths["dsh-web"], payloads["dsh-web"], managed, args.write),
+            apply_dsh(target_paths["dsh-desktop"], payloads["dsh-desktop"], managed, args.write),
+            apply_antigravity(target_paths["antigravity"], payloads["antigravity"], managed, args.write),
+        ]
+    except SyncError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    changed = False
+    for name, text in zip(("zcode", "dsh-web", "dsh-desktop", "antigravity"), texts):
+        if text:
+            print(f"{name}: {text}")
+            changed = True
+        else:
+            print(f"{name}: up to date")
+    return 1 if (changed and not args.write) else 0
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +380,7 @@ def apply_dsh(path: Path, entry_lines: list[str], managed: set[str], write: bool
     changes = [] if ("\n".join(out) + "\n" == raw) else [action]
     if changes and write:
         atomic_write(path, "\n".join(out) + "\n")
-    return _diff_summary(path.name, changes)
+    return "\n".join(changes)
 
 
 def _json_dumps(obj) -> str:
@@ -321,7 +417,7 @@ def apply_zcode(path: Path, rendered: dict, managed: set[str], write: bool) -> s
         new_servers.update(rendered)
         cfg.setdefault("mcp", {})["servers"] = new_servers
         atomic_write(path, _json_dumps(cfg))
-    return _diff_summary("zcode", changes)
+    return "\n".join(changes)
 
 
 def apply_antigravity(path: Path, rendered: dict, managed: set[str], write: bool) -> str:
@@ -347,4 +443,4 @@ def apply_antigravity(path: Path, rendered: dict, managed: set[str], write: bool
         new_servers.update(rendered["mcpServers"])
         cfg["mcpServers"] = new_servers
         atomic_write(path, _json_dumps(cfg))
-    return _diff_summary("antigravity", changes)
+    return "\n".join(changes)
