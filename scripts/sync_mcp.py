@@ -99,3 +99,66 @@ def resolve_placeholders(obj, secrets: dict):
     if missing:
         raise SyncError("unresolved placeholder(s): " + ", ".join(sorted(missing)))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Per-target renderers (pure functions; no filesystem access)
+# ---------------------------------------------------------------------------
+
+
+def _for_target(canon: dict, secrets: dict, target: str) -> list[tuple[str, dict]]:
+    """[(name, resolved_entry)] in canonical order, filtered by target."""
+    resolved = resolve_placeholders(canon["servers"], secrets)
+    return [(n, e) for n, e in resolved.items() if target in e.get("targets", [])]
+
+
+def render_zcode(canon: dict, secrets: dict) -> dict:
+    """{name: {type, command/args/env | url/headers}} for zcode config.json."""
+    out: dict = {}
+    for name, entry in _for_target(canon, secrets, "zcode"):
+        shaped = {k: v for k, v in entry.items() if k != "targets"}
+        out[name] = shaped
+    return out
+
+
+def render_antigravity(canon: dict, secrets: dict) -> dict:
+    """{"mcpServers": {name: {command/args/env | url/headers}}} — no type key."""
+    servers: dict = {}
+    for name, entry in _for_target(canon, secrets, "antigravity"):
+        shaped = {k: v for k, v in entry.items() if k not in ("targets", "type")}
+        servers[name] = shaped
+    return {"mcpServers": servers}
+
+
+def _yaml_quote(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def render_dsh_entries(canon: dict, secrets: dict, profile: str) -> list[str]:
+    """4-space-indented YAML entry lines for a DSH profile's insert list."""
+    lines: list[str] = []
+    for name, entry in _for_target(canon, secrets, profile):
+        lines.append(f"    - id: mcp-{name}")
+        lines.append("      name: '@deepseek-ai/dsh-mcp-client'")
+        lines.append("      config:")
+        if entry["type"] == "stdio":
+            lines.append("        transport: stdio")
+            lines.append(f"        serverName: {name}")
+            lines.append(f"        command: {_yaml_quote(entry['command'])}")
+            args = ", ".join(_yaml_quote(a) for a in entry["args"])
+            lines.append(f"        args: [ {args} ]")
+            env = entry.get("env") or {}
+            if env:
+                lines.append("        env:")
+                for k, v in env.items():
+                    lines.append(f"          {k}: {_yaml_quote(str(v))}")
+        else:
+            lines.append("        transport: streamable-http")
+            lines.append(f"        serverName: {name}")
+            lines.append(f"        url: {entry['url']}")
+            headers = entry.get("headers") or {}
+            if headers:
+                lines.append("        headers:")
+                for k, v in headers.items():
+                    lines.append(f"          {k}: {_yaml_quote(str(v))}")
+    return lines

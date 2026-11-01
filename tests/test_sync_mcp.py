@@ -19,10 +19,117 @@ from scripts.sync_mcp import (  # noqa: E402
     SyncError,
     load_canonical,
     load_secrets,
+    render_antigravity,
+    render_dsh_entries,
+    render_zcode,
     resolve_placeholders,
 )
 
 FAKE_SECRETS = {"CONTEXT7_API_KEY": "ctx7sk-FAKE"}
+
+
+class TestRenderZcode(unittest.TestCase):
+    def test_stdio_and_http_shapes_exact(self):
+        r = render_zcode(CANON, FAKE_SECRETS)
+        self.assertEqual(
+            r["byob"],
+            {
+                "type": "stdio",
+                "command": "E:\\dev\\tsx.exe",
+                "args": ["E:\\dev\\byob-mcp.ts"],
+                "env": {"BYOB_ALLOW_EVAL": "1"},
+            },
+        )
+        self.assertEqual(
+            r["context7"],
+            {
+                "type": "http",
+                "url": "https://mcp.context7.com/mcp",
+                "headers": {"Authorization": "Bearer ctx7sk-FAKE"},
+            },
+        )
+
+    def test_target_filtering(self):
+        only_zcode = canonical(
+            servers={
+                "solo": {"type": "http", "url": "https://x", "targets": ["zcode"]}
+            }
+        )
+        r = render_zcode(only_zcode, FAKE_SECRETS)
+        self.assertEqual(set(r), {"solo"})
+
+
+class TestRenderAntigravity(unittest.TestCase):
+    def test_stdio_has_no_type_key_http_uses_url(self):
+        r = render_antigravity(CANON, FAKE_SECRETS)
+        self.assertEqual(
+            r,
+            {
+                "mcpServers": {
+                    "byob": {
+                        "command": "E:\\dev\\tsx.exe",
+                        "args": ["E:\\dev\\byob-mcp.ts"],
+                        "env": {"BYOB_ALLOW_EVAL": "1"},
+                    },
+                    "context7": {
+                        "url": "https://mcp.context7.com/mcp",
+                        "headers": {"Authorization": "Bearer ctx7sk-FAKE"},
+                    },
+                }
+            },
+        )
+
+    def test_target_filtering(self):
+        only_agy = canonical(
+            servers={
+                "solo": {"type": "http", "url": "https://x", "targets": ["antigravity"]}
+            }
+        )
+        self.assertEqual(set(render_antigravity(only_agy, FAKE_SECRETS)["mcpServers"]), {"solo"})
+
+
+class TestRenderDshEntries(unittest.TestCase):
+    def test_byob_block_exact_text(self):
+        lines = render_dsh_entries(CANON, FAKE_SECRETS, "dsh-web")
+        self.assertEqual(lines[:9], [
+            "    - id: mcp-byob",
+            "      name: '@deepseek-ai/dsh-mcp-client'",
+            "      config:",
+            "        transport: stdio",
+            "        serverName: byob",
+            "        command: 'E:\\dev\\tsx.exe'",
+            "        args: [ 'E:\\dev\\byob-mcp.ts' ]",
+            "        env:",
+            "          BYOB_ALLOW_EVAL: '1'",
+        ])
+
+    def test_context7_block_exact_text(self):
+        lines = render_dsh_entries(CANON, FAKE_SECRETS, "dsh-web")
+        self.assertEqual(lines[9:], [
+            "    - id: mcp-context7",
+            "      name: '@deepseek-ai/dsh-mcp-client'",
+            "      config:",
+            "        transport: streamable-http",
+            "        serverName: context7",
+            "        url: https://mcp.context7.com/mcp",
+            "        headers:",
+            "          Authorization: 'Bearer ctx7sk-FAKE'",
+        ])
+
+    def test_target_filtering_per_profile(self):
+        ctx_only_web = canonical(
+            servers={
+                "context7": {
+                    "type": "http",
+                    "url": "https://mcp.context7.com/mcp",
+                    "targets": ["dsh-web"],
+                }
+            }
+        )
+        web = render_dsh_entries(ctx_only_web, FAKE_SECRETS, "dsh-web")
+        desktop = render_dsh_entries(ctx_only_web, FAKE_SECRETS, "dsh-desktop")
+        self.assertIn("id: mcp-context7", "\n".join(web))
+        self.assertEqual(desktop, [])
 
 
 def write_canonical(tmp: Path, raw) -> Path:
@@ -31,23 +138,27 @@ def write_canonical(tmp: Path, raw) -> Path:
 
 
 def canonical(**overrides) -> dict:
-    servers = {
-        "byob": {
-            "type": "stdio",
-            "command": "E:\\dev\\tsx.exe",
-            "args": ["E:\\dev\\byob-mcp.ts"],
-            "env": {"BYOB_ALLOW_EVAL": "1"},
-            "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"],
-        },
-        "context7": {
-            "type": "http",
-            "url": "https://mcp.context7.com/mcp",
-            "headers": {"Authorization": "Bearer ${CONTEXT7_API_KEY}"},
-            "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"],
-        },
-    }
-    servers.update(overrides.pop("servers", {}))
+    servers = overrides.pop("servers", None)
+    if servers is None:
+        servers = {
+            "byob": {
+                "type": "stdio",
+                "command": "E:\\dev\\tsx.exe",
+                "args": ["E:\\dev\\byob-mcp.ts"],
+                "env": {"BYOB_ALLOW_EVAL": "1"},
+                "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"],
+            },
+            "context7": {
+                "type": "http",
+                "url": "https://mcp.context7.com/mcp",
+                "headers": {"Authorization": "Bearer ${CONTEXT7_API_KEY}"},
+                "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"],
+            },
+        }
     return {"servers": servers, **overrides}
+
+
+CANON = canonical()
 
 
 class TestResolvePlaceholders(unittest.TestCase):
