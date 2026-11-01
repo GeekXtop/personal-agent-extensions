@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 out.md
 .worktrees/
+
+# mcp-sync secrets (never commit)
+.agent-extensions/
+secrets.json

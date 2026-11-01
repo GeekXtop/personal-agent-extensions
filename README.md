@@ -74,3 +74,24 @@ claude plugin validate --strict      # Claude Code 生态标准校验器
 | `opencode-free` | 通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定。 |
 | `agent-extensions-upgrade` | 升级共享 agent-extensions 仓库、插件市场与已装插件（任意 harness 侧可触发）：directory/github 源分叉、统一脚本 update-sources.py、zcode 缓存刷新与 dsh live 消费的分叉、验证清单与回退。 |
 | `create-readme` | 为当前项目创建或重写 README.md（vendor 自 [github/awesome-copilot](https://github.com/github/awesome-copilot)）：参考四个优秀范例、GFM 与 GitHub admonition 语法、克制 emoji。 |
+
+## 统一 MCP（scripts/sync_mcp.py）
+
+把仓库根的 `mcp.json` 当作 MCP 服务器配置的**单一事实源**，一条命令渲染下发到各 harness 的原生配置，消灭「同一段配置手抄四处」的漂移。
+
+```bash
+uv run --no-project python scripts/sync_mcp.py            # --check：干跑，报差异，退出码 1=有差异 2=错误
+uv run --no-project python scripts/sync_mcp.py --write    # 落盘（每份目标配置先写 .bak-mcp-sync 备份）
+```
+
+| 目标 | 落点 | 方式 |
+|---|---|---|
+| zcode | `~/.zcode/cli/config.json` 的 `mcp.servers` | 受管键合并，其余键原样 |
+| dsh-web / dsh-desktop | `~/.dsh/profiles/{web,desktop}/cordis.patch.yml` | `# >>> mcp-sync:managed:begin/end` 标记对圈养替换；标记外的手写条目永不触碰 |
+| antigravity | `~/.gemini/config/mcp_config.json` 的 `mcpServers` | 受管键合并（首跑会把现存内容并入） |
+
+**凭据**：`mcp.json` 只写 `${NAME}` 占位符；真实值在仓外 `~/.agent-extensions/secrets.json`（JSON object，不入库），同名环境变量优先。占位符解析不了时 `--write` 整体拒绝、不落任何文件。
+
+**边界**：从 `mcp.json` 的 `targets` 里移除某端即从该端删除对应条目；但把 server 从 `mcp.json` 整体删除后生成器不再认识它，各端残留需手动清。DSH 标记对是生成器专属，手改会被覆盖。
+
+设计文档：`docs/superpowers/specs/2026-11-02-mcp-unification-byob-context7-design.md`；测试：`uv run --no-project python -m unittest tests.test_sync_mcp`。
