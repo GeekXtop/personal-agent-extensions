@@ -1,12 +1,12 @@
 {
-  "name": "skills-misc",
+  "name": "personal-agent-extensions",
   "version": "0.1.0",
   "description": "个人 Agent Skills 杂项合集：读本机其他客户端与工具落盘数据的自用小工具技能，含第三方 vendor 技能。",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GeekXtop/skills-misc.git"
+    "url": "git+https://github.com/GeekXtop/personal-agent-extensions.git"
   },
   "keywords": [
     "agent-skills",

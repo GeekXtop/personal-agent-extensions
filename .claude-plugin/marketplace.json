@@ -1,5 +1,5 @@
 {
-  "name": "skills-misc",
+  "name": "personal-agent-extensions",
   "owner": {
     "name": "GeekXtop",
     "url": "https://github.com/GeekXtop"
@@ -25,7 +25,7 @@
     },
     {
       "name": "skill-repos-upgrade",
-      "description": "升级共享 skill-repos 仓库与已装插件：统一脚本、市场地图、清单规则与验证基线；dsh 侧 live 消费可触发同一脚本",
+      "description": "升级共享 agent-extensions 仓库与已装插件：统一脚本、市场地图、清单规则与验证基线；dsh 侧 live 消费可触发同一脚本",
       "source": "./skills/skill-repos-upgrade"
     },
     {

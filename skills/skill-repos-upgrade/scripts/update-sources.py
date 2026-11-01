@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""skill-repos 统一升级入口（2026-10-25 起取代手工流程，详见 skills-misc 的 skill-repos-upgrade 技能）。
+"""agent-extensions 统一升级入口（2026-10-25 起取代手工流程，详见 personal-agent-extensions 的 skill-repos-upgrade 技能）。
 
 用法（Git Bash；路径锚定 __file__，与当前目录无关）：
-    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/skill-repos/skills-misc/skills/skill-repos-upgrade/scripts/update-sources.py"            # 全部
-    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/skill-repos/skills-misc/skills/skill-repos-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定仓库
+    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py"            # 全部
+    uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/skill-repos-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定仓库
 
 覆盖：
   上游克隆（fetch + 落后统计 + ff-only merge，失败即停该仓库不硬来）：
@@ -12,7 +12,7 @@
     claude-plugins-official → 只服务 dsh（无市场刷新）
     superpowers             → 只服务 dsh（无市场刷新）
   自建仓库：
-    skills-misc             → 未提交检查 + validator + zcode marketplace update（内容更新流程见技能文档）
+    personal-agent-extensions → 未提交检查 + validator + zcode marketplace update（内容更新流程见技能文档）
 纯 stdlib，无第三方依赖。清扫类操作（reset/checkout --/clean）本脚本一律不做；ff-only 失败留给人工裁决。
 """
 import json
@@ -21,7 +21,7 @@ import re
 import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[4]  # scripts/ → 技能目录 → skills/ → skills-misc → skill-repos
+ROOT = pathlib.Path(__file__).resolve().parents[4]  # scripts/ → 技能目录 → skills/ → personal-agent-extensions → agent-extensions
 ZCODE = r"C:\Users\Wilbu\AppData\Roaming\npm\zcode.cmd"
 
 # name: (path, zcode_marketplace or None, extra flags)
@@ -30,9 +30,9 @@ REPOS = {
     "binance-skills-hub": ("binance-skills-hub", "binance-skills-hub", ["regen-manifest"]),
     "claude-plugins-official": ("claude-plugins-official", None, []),
     "superpowers": ("superpowers", "superpowers-dev", []),
-    # 自研仓库在 skill-repos 外（../），allow-ahead：本地领先 origin 属正常开发态，警告但继续刷新
+    # 自研仓库在 agent-extensions 外（../），allow-ahead：本地领先 origin 属正常开发态，警告但继续刷新
     "obsidian-agent-skills": ("../obsidian-agent-skills", "obsidian-agent-skills", ["allow-ahead"]),
-    "skills-misc": ("skills-misc", "skills-misc", ["self-built"]),
+    "personal-agent-extensions": ("personal-agent-extensions", "personal-agent-extensions", ["self-built"]),
 }
 
 

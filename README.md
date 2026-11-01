@@ -1,4 +1,4 @@
-# skills-misc
+# personal-agent-extensions
 
 个人 Agent Skills **杂项合集**：放那些不值得单开一个主题仓、又不想塞进主题仓（如 [obsidian-agent-skills](https://github.com/GeekXtop/obsidian-agent-skills)）的自用小工具技能。
 
@@ -9,7 +9,7 @@
 ## 结构
 
 ```text
-skills-misc/
+personal-agent-extensions/
 ├── skills/<name>/          技能本体 = 独立插件：SKILL.md、scripts/、tests/、.zcode-plugin/plugin.json
 ├── template/SKILL.md       新技能模板
 ├── skills.json             机器可读清单
@@ -41,8 +41,8 @@ skills-misc/
 | harness | 方式 |
 |---|---|
 | **DSH** | `~/.dsh/profiles/{web,desktop}/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
-| **zcode** | `plugins marketplace add <本仓路径>` → `plugins install <skill>@skills-misc`（directory 源，改后 `marketplace update` 即刷新 cache） |
-| **Claude Code** | `claude plugin marketplace add GeekXtop/skills-misc` → `claude plugin install <skill>@skills-misc` |
+| **zcode** | `plugins marketplace add <本仓路径>` → `plugins install <skill>@personal-agent-extensions`（directory 源，改后 `marketplace update` 即刷新 cache） |
+| **Claude Code** | `claude plugin marketplace add GeekXtop/personal-agent-extensions` → `claude plugin install <skill>@personal-agent-extensions` |
 
 后两行需要本仓先推到 GitHub；目前只在本地与 DSH 侧使用。
 
