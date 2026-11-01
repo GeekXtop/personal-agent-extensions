@@ -4,7 +4,9 @@
 // 形态：纯市场仓——根目录只有市场清单，不放任何插件级声明；
 // 每个技能目录是一个独立插件（自带 .zcode-plugin/plugin.json）。
 // Sources of truth: skills/<name>/SKILL.md frontmatter, skills.json,
-// .claude-plugin/marketplace.json, skills/<name>/.zcode-plugin/plugin.json.
+// .claude-plugin/marketplace.json, skills/<name>/.zcode-plugin/plugin.json,
+// skills/<name>/.antigravity-plugin/plugin.json. 其中 description 在除 SKILL.md
+// 外的四处清单中必须逐字一致（分区 6；SKILL.md 的是触发式描述，不参与比较）。
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -16,6 +18,14 @@ const fail = (message) => problems.push(message)
 
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const VERSION_RE = /^\d+\.\d+\.\d+$/
+
+// 描述一致性收集：同一技能的 description 在四处清单中各存一份，来源 key 见分区 6
+const descriptions = new Map()
+
+function recordDescription(name, source, value) {
+  if (!descriptions.has(name)) descriptions.set(name, {})
+  descriptions.get(name)[source] = value
+}
 
 function readJson(rel) {
   const path = join(root, rel)
@@ -96,6 +106,11 @@ if (index !== undefined) {
       listed.add(entry.name)
       if (!skills.has(entry.name)) fail(`skills.json: ${entry.name} 在 skills/ 下不存在`)
       if (!existsSync(join(root, entry.path))) fail(`skills.json: path 不存在 — ${entry.path}`)
+      if (typeof entry.description !== 'string' || entry.description.trim() === '') {
+        fail(`skills.json: ${entry.name} 缺少 description（机器可读清单的技能简介）`)
+      } else {
+        recordDescription(entry.name, 'skillsJson', entry.description)
+      }
     }
     for (const name of skills.keys()) {
       if (!listed.has(name)) fail(`skills.json: 漏登记 ${name}`)
@@ -125,6 +140,11 @@ if (marketplace !== undefined) {
         fail(`marketplace.json: ${plugin.name} 的 skills 若写必须是 ["./"]（插件根即技能目录）`)
       }
       if (!skills.has(plugin.name)) fail(`marketplace.json: 引用了不存在的技能 ${plugin.name}`)
+      if (typeof plugin.description !== 'string' || plugin.description.trim() === '') {
+        fail(`marketplace.json: ${plugin.name} 缺少 description（市场列表条目文案）`)
+      } else {
+        recordDescription(plugin.name, 'marketplace', plugin.description)
+      }
       if (covered.has(plugin.name)) fail(`marketplace.json: 技能 ${plugin.name} 被重复收录`)
       covered.add(plugin.name)
     }
@@ -146,6 +166,11 @@ for (const name of skills.keys()) {
     if (pluginZcode.skills !== undefined && JSON.stringify(pluginZcode.skills) !== '["./"]') {
       fail(`${relZcode}: skills 若写必须是 ["./"]`)
     }
+    if (typeof pluginZcode.description !== 'string' || pluginZcode.description.trim() === '') {
+      fail(`${relZcode}: 缺少 description（zcode GUI 详情页文案）`)
+    } else {
+      recordDescription(name, 'zcode', pluginZcode.description)
+    }
   }
 
   const relAgy = `skills/${name}/.antigravity-plugin/plugin.json`
@@ -155,6 +180,11 @@ for (const name of skills.keys()) {
     if (typeof pluginAgy.version !== 'string' || !VERSION_RE.test(pluginAgy.version)) {
       fail(`${relAgy}: 必须写 semver version（Antigravity 详情页读它）`)
     }
+    if (typeof pluginAgy.description !== 'string' || pluginAgy.description.trim() === '') {
+      fail(`${relAgy}: 缺少 description（Antigravity 详情页文案）`)
+    } else {
+      recordDescription(name, 'antigravity', pluginAgy.description)
+    }
   }
 }
 
@@ -162,6 +192,26 @@ for (const name of skills.keys()) {
 if (existsSync(join(root, '.codex-plugin/plugin.json'))) fail('.codex-plugin/plugin.json: 纯市场仓禁止根插件声明（曾致 GUI 幽灵条目，2026-10-26 移除）')
 const pkg = readJson('package.json')
 if (pkg !== undefined && pkg.skills !== undefined) fail('package.json: 纯市场仓禁止 skills 字段（根声明）')
+
+// 6. 描述一致性 — 同一技能的 description 在四处清单中必须逐字全等
+// （SKILL.md frontmatter 的 description 是触发式描述，另一风格，不参与比较；
+//   缺失/为空已在上面各分区报错，这里只比较四处齐全的技能。）
+const DESC_SOURCES = [
+  ['skillsJson', 'skills.json'],
+  ['marketplace', '.claude-plugin/marketplace.json'],
+  ['zcode', 'skills/<name>/.zcode-plugin/plugin.json'],
+  ['antigravity', 'skills/<name>/.antigravity-plugin/plugin.json'],
+]
+for (const [name, values] of descriptions) {
+  if (DESC_SOURCES.some(([key]) => values[key] === undefined)) continue
+  const reference = values.skillsJson
+  const divergent = DESC_SOURCES.filter(([key]) => values[key] !== reference)
+  if (divergent.length === 0) continue
+  const listing = DESC_SOURCES
+    .map(([key, label]) => `    ${label.replaceAll('<name>', name)}: ${JSON.stringify(values[key])}`)
+    .join('\n')
+  fail(`描述不一致 ${name}：同一技能的 description 在四处清单中必须逐字全等 —\n${listing}`)
+}
 
 const scope = `${skills.size} 个技能 / ${marketplace?.plugins?.length ?? 0} 个插件条目`
 if (problems.length > 0) {
