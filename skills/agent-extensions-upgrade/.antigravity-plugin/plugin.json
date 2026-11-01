@@ -1,0 +1,7 @@
+{
+  "name": "agent-extensions-upgrade",
+  "displayName": "Agent Extensions Upgrade",
+  "version": "0.1.1",
+  "description": "升级共享 agent-extensions 仓库与插件市场：directory/github 源分叉、统一脚本 update-sources.py、验证清单与回退。",
+  "category": "Developer Tools"
+}

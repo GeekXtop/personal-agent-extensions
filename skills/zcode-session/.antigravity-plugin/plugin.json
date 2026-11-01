@@ -1,0 +1,7 @@
+{
+  "name": "zcode-session",
+  "displayName": "ZCode Session Reader",
+  "version": "0.1.0",
+  "description": "只读读取 ZCode 的会话库（~/.zcode/cli/db/db.sqlite）：列会话、按标题/正文搜索、渲染逐字记录、导出 Markdown。",
+  "category": "Developer Tools"
+}

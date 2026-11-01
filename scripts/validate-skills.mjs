@@ -134,17 +134,26 @@ if (marketplace !== undefined) {
   }
 }
 
-// 4. 每技能目录的插件级清单 — GUI 版本显示与 install 解析的依据，必须带 version
+// 4. 每技能目录的插件级清单 — zcode 与 antigravity GUI 详情与 install 解析的依据，必须带 version
 for (const name of skills.keys()) {
-  const rel = `skills/${name}/.zcode-plugin/plugin.json`
-  const plugin = readJson(rel)
-  if (plugin !== undefined) {
-    if (plugin.name !== name) fail(`${rel}: name "${plugin.name}" 必须等于目录名 "${name}"`)
-    if (typeof plugin.version !== 'string' || !VERSION_RE.test(plugin.version)) {
-      fail(`${rel}: 必须写 semver version（GUI 详情页读它，缺省显示 0.0.0）`)
+  const relZcode = `skills/${name}/.zcode-plugin/plugin.json`
+  const pluginZcode = readJson(relZcode)
+  if (pluginZcode !== undefined) {
+    if (pluginZcode.name !== name) fail(`${relZcode}: name "${pluginZcode.name}" 必须等于目录名 "${name}"`)
+    if (typeof pluginZcode.version !== 'string' || !VERSION_RE.test(pluginZcode.version)) {
+      fail(`${relZcode}: 必须写 semver version（GUI 详情页读它，缺省显示 0.0.0）`)
     }
-    if (plugin.skills !== undefined && JSON.stringify(plugin.skills) !== '["./"]') {
-      fail(`${rel}: skills 若写必须是 ["./"]`)
+    if (pluginZcode.skills !== undefined && JSON.stringify(pluginZcode.skills) !== '["./"]') {
+      fail(`${relZcode}: skills 若写必须是 ["./"]`)
+    }
+  }
+
+  const relAgy = `skills/${name}/.antigravity-plugin/plugin.json`
+  const pluginAgy = readJson(relAgy)
+  if (pluginAgy !== undefined) {
+    if (pluginAgy.name !== name) fail(`${relAgy}: name "${pluginAgy.name}" 必须等于目录名 "${name}"`)
+    if (typeof pluginAgy.version !== 'string' || !VERSION_RE.test(pluginAgy.version)) {
+      fail(`${relAgy}: 必须写 semver version（Antigravity 详情页读它）`)
     }
   }
 }

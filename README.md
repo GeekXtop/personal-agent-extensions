@@ -43,6 +43,7 @@ personal-agent-extensions/
 | **DSH** | `~/.dsh/profiles/{web,desktop}/cordis.patch.yml` 的 `customSkillDirs` 指向本仓 `skills/`；`git pull` 即更新 |
 | **zcode** | `plugins marketplace add <本仓路径>` → `plugins install <skill>@personal-agent-extensions`（directory 源，改后 `marketplace update` 即刷新 cache） |
 | **Claude Code** | `claude plugin marketplace add GeekXtop/personal-agent-extensions` → `claude plugin install <skill>@personal-agent-extensions` |
+| **Antigravity** | `~/.gemini/config/plugins.json` 挂载本仓（每个技能自带 `.antigravity-plugin/plugin.json` 独立识别为插件，或整仓声明式载入）；`git pull` 即更新 |
 
 后两行需要本仓先推到 GitHub；目前只在本地与 DSH 侧使用。
 
