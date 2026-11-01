@@ -162,3 +162,89 @@ def render_dsh_entries(canon: dict, secrets: dict, profile: str) -> list[str]:
                 for k, v in headers.items():
                     lines.append(f"          {k}: {_yaml_quote(str(v))}")
     return lines
+
+
+# ---------------------------------------------------------------------------
+# Appliers (read target file, compute changes, optionally write atomically)
+# ---------------------------------------------------------------------------
+
+
+def atomic_write(path: Path, text: str) -> None:
+    """Backup current content to <path>.bak-mcp-sync, then tmp + os.replace."""
+    backup = path.with_suffix(path.suffix + ".bak-mcp-sync")
+    if path.exists():
+        backup.write_bytes(path.read_bytes())
+    tmp = path.with_name(path.name + ".tmp-mcp-sync")
+    try:
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _diff_summary(target: str, changes: list[str]) -> str:
+    return "\n".join(f"{target}: {c}" for c in changes)
+
+
+def _json_dumps(obj) -> str:
+    return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
+
+
+def _read_json(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SyncError(f"target config not found: {path}")
+    except (json.JSONDecodeError, OSError) as exc:
+        raise SyncError(f"target config unreadable: {path}: {exc}")
+
+
+def apply_zcode(path: Path, rendered: dict, managed: set[str], write: bool) -> str:
+    """Merge managed server entries into zcode config.json mcp.servers.
+
+    Unmanaged keys are never touched; managed names missing from `rendered`
+    (deselected via targets) are removed. `managed` is the full canonical
+    server-name set, so the applier can tell deselected from unmanaged.
+    """
+    cfg = _read_json(path)
+    servers = cfg.get("mcp", {}).get("servers", {})
+    changes: list[str] = []
+    for name, entry in rendered.items():
+        if servers.get(name) != entry:
+            changes.append(f"set {name}")
+    for name in servers:
+        if name in managed and name not in rendered:
+            changes.append(f"remove {name} (deselected)")
+    if changes and write:
+        new_servers = {k: v for k, v in servers.items() if not (k in managed and k not in rendered)}
+        new_servers.update(rendered)
+        cfg.setdefault("mcp", {})["servers"] = new_servers
+        atomic_write(path, _json_dumps(cfg))
+    return _diff_summary("zcode", changes)
+
+
+def apply_antigravity(path: Path, rendered: dict, managed: set[str], write: bool) -> str:
+    """Rewrite ~/.gemini/config/mcp_config.json's mcpServers map."""
+    if path.exists() and path.stat().st_size > 0:
+        cfg = _read_json(path)
+        if not isinstance(cfg, dict):
+            raise SyncError(f"antigravity config must be a JSON object: {path}")
+    else:
+        cfg = {}
+    servers = cfg.get("mcpServers", {})
+    changes: list[str] = []
+    for name, entry in rendered["mcpServers"].items():
+        if servers.get(name) != entry:
+            changes.append(f"set {name}")
+    for name in servers:
+        if name in managed and name not in rendered["mcpServers"]:
+            changes.append(f"remove {name} (deselected)")
+    if changes and write:
+        new_servers = {
+            k: v for k, v in servers.items() if not (k in managed and k not in rendered["mcpServers"])
+        }
+        new_servers.update(rendered["mcpServers"])
+        cfg["mcpServers"] = new_servers
+        atomic_write(path, _json_dumps(cfg))
+    return _diff_summary("antigravity", changes)

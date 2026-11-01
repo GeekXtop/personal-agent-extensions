@@ -17,6 +17,9 @@ REPO = Path(__file__).resolve().parents[1]
 
 from scripts.sync_mcp import (  # noqa: E402
     SyncError,
+    apply_antigravity,
+    apply_zcode,
+    atomic_write,
     load_canonical,
     load_secrets,
     render_antigravity,
@@ -251,6 +254,128 @@ class TestRepoMcpJsonContract(unittest.TestCase):
             byob["targets"], ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
         )
         self.assertEqual(ctx["targets"], byob["targets"])
+
+
+class TestAtomicWrite(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = Path(self._td.name)
+        self.path = self.td / "cfg.json"
+        self.path.write_text('{"old": true}\n', encoding="utf-8", newline="")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_writes_new_content_and_backup(self):
+        atomic_write(self.path, '{"new": true}\n')
+        self.assertEqual(self.path.read_text(encoding="utf-8"), '{"new": true}\n')
+        backup = self.path.with_suffix(self.path.suffix + ".bak-mcp-sync")
+        self.assertEqual(backup.read_text(encoding="utf-8"), '{"old": true}\n')
+
+    def test_leaves_no_partial_on_replace_failure(self):
+        with mock.patch("scripts.sync_mcp.os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                atomic_write(self.path, '{"new": true}\n')
+        self.assertEqual(self.path.read_text(encoding="utf-8"), '{"old": true}\n')
+        self.assertEqual(list(self.td.glob("*.tmp-mcp-sync")), [])
+
+    def test_lf_endings_enforced(self):
+        atomic_write(self.path, '{"a": "x"}\n')
+        self.assertNotIn(b"\r", self.path.read_bytes())
+
+
+def zcode_fixture() -> dict:
+    return {
+        "plugins": {"enabledPlugins": {"x@y": True}},
+        "mcp": {
+            "servers": {
+                "reqable-mcp": {"type": "stdio", "command": "npx", "args": ["-y", "reqable-mcp-server"]},
+                "byob": {"type": "stdio", "command": "OLD", "args": [], "env": {}},
+                "context7": {"type": "http", "url": "https://old/mcp"},
+            }
+        },
+    }
+
+
+class TestApplyZcode(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = Path(self._td.name)
+        self.path = self.td / "config.json"
+        self.fixture = zcode_fixture()
+        self.path.write_text(json.dumps(self.fixture, indent=2, ensure_ascii=False) + "\n",
+                             encoding="utf-8", newline="")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_check_mode_reports_without_writing(self):
+        rendered = render_zcode(CANON, FAKE_SECRETS)
+        summary = apply_zcode(self.path, rendered, {"byob", "context7"}, write=False)
+        self.assertIn("byob", summary)
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), self.fixture)
+
+    def test_write_updates_managed_preserves_unmanaged_and_style(self):
+        rendered = render_zcode(CANON, FAKE_SECRETS)
+        apply_zcode(self.path, rendered, {"byob", "context7"}, write=True)
+        out = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(out["plugins"], self.fixture["plugins"])
+        self.assertEqual(out["mcp"]["servers"]["reqable-mcp"],
+                         self.fixture["mcp"]["servers"]["reqable-mcp"])
+        self.assertEqual(out["mcp"]["servers"]["byob"]["command"], "E:\\dev\\tsx.exe")
+        self.assertEqual(out["mcp"]["servers"]["context7"]["headers"]["Authorization"],
+                         "Bearer ctx7sk-FAKE")
+        raw = self.path.read_text(encoding="utf-8")
+        self.assertTrue(raw.endswith("}\n"))
+        self.assertNotIn("\r", raw)
+
+    def test_removal_of_deselected_server(self):
+        # context7 移出 zcode targets → rendered 不含它，managed 仍在 → 键被删
+        canon = canonical(
+            servers={
+                "byob": CANON["servers"]["byob"],
+                "context7": {**CANON["servers"]["context7"], "targets": ["dsh-web"]},
+            }
+        )
+        rendered = render_zcode(canon, FAKE_SECRETS)
+        apply_zcode(self.path, rendered, {"byob", "context7"}, write=True)
+        out = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertNotIn("context7", out["mcp"]["servers"])
+        self.assertIn("byob", out["mcp"]["servers"])
+        self.assertIn("reqable-mcp", out["mcp"]["servers"])
+
+    def test_unmanaged_names_never_touched(self):
+        rendered = render_zcode(CANON, FAKE_SECRETS)
+        apply_zcode(self.path, rendered, {"byob", "context7"}, write=True)
+        out = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertIn("reqable-mcp", out["mcp"]["servers"])
+
+
+class TestApplyAntigravity(unittest.TestCase):
+    def test_empty_file_becomes_valid_map(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "mcp_config.json"
+            path.write_text("", encoding="utf-8")
+            rendered = render_antigravity(CANON, FAKE_SECRETS)
+            summary = apply_antigravity(path, rendered, {"byob", "context7"}, write=True)
+            self.assertTrue(summary)
+            out = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(out["mcpServers"]["context7"]["url"], "https://mcp.context7.com/mcp")
+            self.assertNotIn("type", out["mcpServers"]["byob"])
+
+    def test_removal_and_preserve_unmanaged(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "mcp_config.json"
+            path.write_text(json.dumps({"mcpServers": {
+                "legacy": {"url": "https://keep"},
+                "context7": {"url": "https://old"},
+            }}), encoding="utf-8")
+            canon = canonical(servers={"context7": {**CANON["servers"]["context7"],
+                                                    "targets": ["zcode"]}})
+            rendered = render_antigravity(canon, FAKE_SECRETS)
+            apply_antigravity(path, rendered, {"context7"}, write=True)
+            out = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(set(out["mcpServers"]), {"legacy"})
 
 
 if __name__ == "__main__":
