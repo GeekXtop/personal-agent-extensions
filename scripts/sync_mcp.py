@@ -267,6 +267,7 @@ def main(argv: list[str] | None = None, *, paths: dict[str, Path] | None = None,
 
 def atomic_write(path: Path, text: str) -> None:
     """Backup current content to <path>.bak-mcp-sync, then tmp + os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     backup = path.with_suffix(path.suffix + ".bak-mcp-sync")
     if path.exists():
         backup.write_bytes(path.read_bytes())
@@ -320,11 +321,21 @@ def apply_dsh(path: Path, entry_lines: list[str], managed: set[str], write: bool
     if trailing_empty:
         lines = lines[:-1]
 
-    try:
+    begin_count = lines.count(DSH_BEGIN)
+    end_count = lines.count(DSH_END)
+    if begin_count > 1 or end_count > 1 or begin_count != end_count:
+        raise SyncError(
+            f"corrupted marker block in {path}: begin={begin_count} end={end_count}"
+        )
+    if begin_count == 1:
         begin_idx = lines.index(DSH_BEGIN)
         end_idx = lines.index(DSH_END)
-        has_markers = begin_idx < end_idx
-    except ValueError:
+        if begin_idx >= end_idx:
+            raise SyncError(
+                f"corrupted marker block in {path}: end marker precedes begin marker"
+            )
+        has_markers = True
+    else:
         has_markers = False
         begin_idx = end_idx = -1
     marker_span = set(range(begin_idx, end_idx + 1)) if has_markers else set()

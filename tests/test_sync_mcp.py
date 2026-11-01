@@ -499,6 +499,39 @@ class TestApplyDsh(unittest.TestCase):
         self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
         self.assertIn(b"\n    - id: mcp-playwright", raw)
 
+    def test_corrupted_markers_raise(self):
+        # begin 无 end
+        lines = dsh_fixture_lines() + [DSH_BEGIN]
+        path = write_dsh_fixture(self.td, lines)
+        with self.assertRaisesRegex(SyncError, "marker"):
+            apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        # end 先于 begin
+        lines2 = dsh_fixture_lines()[:2] + [DSH_END, DSH_BEGIN] + dsh_fixture_lines()[2:]
+        path2 = write_dsh_fixture(self.td, lines2)
+        with self.assertRaisesRegex(SyncError, "marker"):
+            apply_dsh(path2, DSH_LINES, DSH_MANAGED, write=True)
+        # 重复 begin（合法块之外多出一个 begin）
+        lines3 = dsh_fixture_lines() + [DSH_BEGIN, DSH_END, DSH_BEGIN]
+        path3 = write_dsh_fixture(self.td, lines3)
+        with self.assertRaisesRegex(SyncError, "marker"):
+            apply_dsh(path3, DSH_LINES, DSH_MANAGED, write=True)
+
+    def test_corrupted_markers_block_write_untouched(self):
+        lines = dsh_fixture_lines() + [DSH_BEGIN]
+        path = write_dsh_fixture(self.td, lines)
+        before = path.read_bytes()
+        with self.assertRaises(SyncError):
+            apply_dsh(path, DSH_LINES, DSH_MANAGED, write=True)
+        self.assertEqual(path.read_bytes(), before)
+
+
+class TestAtomicWriteFreshDir(unittest.TestCase):
+    def test_creates_missing_parent_dirs(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "deep" / "nested" / "new" / "mcp_config.json"
+            atomic_write(path, '{"mcpServers": {}}\n')
+            self.assertEqual(path.read_text(encoding="utf-8"), '{"mcpServers": {}}\n')
+
 
 class TestMainCli(unittest.TestCase):
     def setUp(self):
