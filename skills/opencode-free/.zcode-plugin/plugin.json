@@ -1,5 +1,6 @@
 {
   "name": "opencode-free",
   "version": "0.1.0",
+  "description": "通过 opencode CLI 把低风险机械任务派发给免费模型执行：派发协议、质量刻度、升档路径与台账约定。",
   "skills": ["./"]
 }

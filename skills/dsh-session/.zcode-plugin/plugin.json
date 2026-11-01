@@ -1,5 +1,6 @@
 {
   "name": "dsh-session",
   "version": "0.1.0",
+  "description": "只读读取 DSH 的会话库（~/.dsh/sessions 的 zstd JSONL 与 session-query.db 索引）：列会话、全文扫描搜索、渲染对话与工具调用、导出 Markdown。",
   "skills": ["./"]
 }

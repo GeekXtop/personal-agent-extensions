@@ -1,5 +1,6 @@
 {
   "name": "create-readme",
   "version": "0.1.0",
+  "description": "为当前项目创建或重写 README.md（vendor 自 github/awesome-copilot）：参考四个优秀范例、GFM 与 GitHub admonition 语法、克制 emoji。",
   "skills": ["./"]
 }
