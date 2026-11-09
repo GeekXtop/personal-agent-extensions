@@ -20,7 +20,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 
 脚本随本技能分发（`scripts/update-sources.py`，git 托管于 personal-agent-extensions 仓），路径锚定 `__file__`，从任意目录、任意 harness 会话执行等价。
 
-脚本职责：上游克隆 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐；各 directory 市场 `marketplace update` 与已装插件 `plugins update`；obsidian 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；personal-agent-extensions 的未提交提醒 + validator。
+脚本职责：上游克隆 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐并同步版本；各 directory 市场 `marketplace update` 与已装插件 `plugins update`；obsidian 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；personal-agent-extensions 的未提交提醒 + validator。
 
 ## 市场地图（2026-10-26 布局）
 
@@ -30,7 +30,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 | superpowers-dev | `superpowers`（obra 主仓库克隆） | **上游自带**（名恰为 superpowers-dev；装的是主仓库 HEAD，非 dev 分支） | 上游清单 |
 | binance-skills-hub | `binance-skills-hub`（克隆，无官方清单） | **自建**根级 `marketplace.json`，脚本再生成：`skills/*/*/` 全量，version 取自各技能 frontmatter | 同左 |
 | obsidian-agent-skills | `..\obsidian-agent-skills`（自研） | 自研 `.claude-plugin/`（source `"./"`，commit 后 `marketplace update` 即生效，无需 push） | 自研维护 |
-| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 5 条）+ `scripts/validate-skills.mjs`（红线：禁根声明） | 各技能 plugin.json（与包级 package.json 同步 bump） |
+| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 6 条）+ `scripts/validate-skills.mjs`（红线：禁根声明） | 各技能 plugin.json（与包级 package.json 同步 bump） |
 
 - `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp；dsh 用 agent-extensions 里的克隆（frontend-design、skill-creator 两条），互不影响。
 - `zcode-plugins-official`（官方 CDN，url 源）：自动。
@@ -46,11 +46,11 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 2. **纯合集插件还需插件级清单**：条目目录里无 `.zcode-plugin/.claude-plugin/.codex-plugin` 任一 `plugin.json`，install 后 `plugins list` 报 `plugin_manifest_not_found`。修法：给技能目录补最小 `.zcode-plugin/plugin.json`（binance 由脚本自动补），**且必须带 `version`**——GUI 详情页的版本号读的是这份插件清单，缺省显示 0.0.0（注册表与 CLI 显示正常也会中招）。
 3. **插件启用状态权威源**是 `~/.zcode/cli/config.json` 的 `plugins.enabledPlugins`；GUI 与 CLI 状态分裂时以 config 为准。
 4. **GUI 会把仓库根的插件声明（`.codex-plugin/plugin.json`、`package.json` 的 `skills` 字段）也渲染成市场条目**——marketplace 条目粒度若与根声明粒度不一致（如拆 4 条 vs 整仓声明），GUI 出现幽灵条目。建仓二选一：**纯市场仓**（多插件：根只放清单、不放任何插件级声明，每插件子目录自带 plugin.json，官方市场同款）或**整仓插件仓**（需给 CC/Codex 整仓安装：根声明 + 清单单条同粒度）。personal-agent-extensions、binance-skills-hub 均属前者。
-5. **`marketplace update` 即刷新 cache 内容**（directory 源重读实体）；`plugins update` 按版本号比较——内容变了版本没 bump 会误报 already up to date。
+5. **`marketplace update` 即刷新 cache 内容**（directory 源重读实体）；`plugins update` 按版本号比较——内容变了版本没 bump 会误报 already up to date。2026-11-10 实测变体：binance 技能目录 `.zcode-plugin/plugin.json` 只建不改，上游 frontmatter bump 后清单版本滞后，同样误报——脚本已改为幂等补齐并同步版本（伴随修复：清单不存在时 `old` 初始化为 set，原 `{}` 会在首次运行 `names - old` 处 TypeError；损坏清单按生成物重建）。
 
 ## 验证基线
 
-- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **5**（纯市场仓，一技能一插件：zcode-session、dsh-session、opencode-free、agent-extensions-upgrade、create-readme）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
+- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **6**（纯市场仓，一技能一插件：zcode-session、dsh-session、antigravity-session、opencode-free、agent-extensions-upgrade、create-readme）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
 - git 侧：`git log -1` 到预期提交；untracked 只该出现已知生成物（openai 的 `.claude-plugin/`、`.zcode-plugin/`；binance 的根级 `marketplace.json` 与技能目录 `.zcode-plugin/`）。
 
 ## 回退

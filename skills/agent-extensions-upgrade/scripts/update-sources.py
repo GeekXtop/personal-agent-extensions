@@ -8,7 +8,7 @@
 覆盖：
   上游克隆（fetch + 落后统计 + ff-only merge，失败即停该仓库不硬来）：
     openai-plugins          → 装完后 zcode marketplace update
-    binance-skills-hub      → pull 后再生成根级 marketplace.json + 幂等补 plugin.json，然后 zcode marketplace update
+    binance-skills-hub      → pull 后再生成根级 marketplace.json + 幂等补齐并同步 plugin.json 版本，然后 zcode marketplace update
     claude-plugins-official → 只服务 dsh（无市场刷新）
     superpowers             → 只服务 dsh（无市场刷新）
   自建仓库：
@@ -79,7 +79,7 @@ def sync_upstream(name: str, repo: pathlib.Path, allow_ahead: bool = False) -> b
 
 def regen_binance_manifest(repo: pathlib.Path) -> None:
     """再生成根级 marketplace.json（skills/*/*/ 全量）+ 幂等补每个技能目录的 .zcode-plugin/plugin.json。"""
-    old = {}
+    old = set()  # 首次运行（清单尚不存在）也保持 set 语义，否则 names - old 直接 TypeError
     mf = repo / "marketplace.json"
     if mf.exists():
         try:
@@ -102,6 +102,7 @@ def regen_binance_manifest(repo: pathlib.Path) -> None:
         plugins.append(entry)
     mf.write_text(json.dumps({"name": "binance-skills-hub", "plugins": plugins}, indent=2, ensure_ascii=False), encoding="utf-8")
     names = {p["name"] for p in plugins}
+    synced = []
     for p in plugins:  # 纯合集目录缺插件级清单会 install 后报 plugin_manifest_not_found，全量幂等补齐；version 必须写——GUI 详情页读的是这份清单，缺省显示 0.0.0
         pj = repo / p["source"].lstrip("./") / ".zcode-plugin" / "plugin.json"
         pj.parent.mkdir(exist_ok=True)
@@ -111,9 +112,21 @@ def regen_binance_manifest(repo: pathlib.Path) -> None:
         entry["skills"] = ["./"]
         if not pj.exists():
             pj.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+        else:
+            try:
+                cur = json.loads(pj.read_text(encoding="utf-8"))
+            except Exception:
+                cur = None
+            if not isinstance(cur, dict):
+                pj.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")  # 损坏清单按生成物重建
+            elif "version" in entry and cur.get("version") != entry["version"]:
+                prev = cur.get("version")
+                cur["version"] = entry["version"]  # 上游 bump 后清单滞后会让 plugins update 误报 already up to date（按版本号比较）
+                pj.write_text(json.dumps(cur, indent=2) + "\n", encoding="utf-8")
+                synced.append(f"{p['name']} {prev or '?'}→{entry['version']}")
     added = names - old
     removed = old - names
-    print(f"  ✓ 清单 {len(plugins)} 条（新增 {sorted(added) or '无'}，移除 {sorted(removed) or '无'}），plugin.json 已确保齐全")
+    print(f"  ✓ 清单 {len(plugins)} 条（新增 {sorted(added) or '无'}，移除 {sorted(removed) or '无'}），plugin.json 已确保齐全" + (f"，版本同步 {len(synced)} 处: {', '.join(synced)}" if synced else ""))
 
 
 def main() -> int:
