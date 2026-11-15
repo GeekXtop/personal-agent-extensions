@@ -1,8 +1,9 @@
 ## 子 Agent 算力分级调度 (Subagent Model Policy)
 
-调用 `invoke_subagent` 时，**严禁省略 `Model` 参数或使用 `inherit`**（用户明确要求除外）。遵循**“默认 `flash`，按需升/降级”**，调用前一句话说明选型依据。`TypeName` 未另行定义时默认 `"self"`（浏览器/生图按内置类型）。
+调用 `invoke_subagent` 时**必须显式传入 `Model`**，按「默认主力 / 旗舰升舱 / 轻量探针」分流，调用前一句话说明选型依据。`TypeName` 未另行定义时默认 `"self"`（浏览器/生图按内置类型）。
 
-### 🔹 默认主力：`Model: "flash"`（未命中以下红线时一律使用）
+### 🔹 默认主力（未命中以下红线时使用）
+- **模型选择**：主会话确认为 `Hydrogen` / `Flash` 系列时用 `Model: "inherit"`（零开销直跑主会话同档模型）；主会话为 `Argon` / `Claude` 或不确定时用 `Model: "flash"`（严防误烧高价池）。
 - **适用场景**：常规业务编码、CRUD、单测编写、文档整理、技术调研。
 - **Superpowers 映射**：`brainstorming` Builder Check、SDD **Implementer（R1~R3）**、SDD **Task Reviewer**。
 
