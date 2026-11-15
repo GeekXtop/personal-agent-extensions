@@ -12,7 +12,6 @@
 2. **安全与核心资产**：鉴权/Token、加解密、资金账目、权限越界审计。
 3. **深层架构重构**：核心 ORM/DB 改造、跨 5+ 模块抽象变更、协议与 AST 解析。
 4. **连续失败攻坚**：`flash` 下连续 3 轮未通过验证（第 4 轮起）。
-5. **全局合并终审**：合并 main 前的跨文件 Review（如 `requesting-code-review`）。
 
 **派发路由**（覆盖 `swarm` 同模型约定）：
 - 先调 `swarm(action="models", all=true)` 查 `claude-opus-5-5-medium` 的 `quota_remaining`；
