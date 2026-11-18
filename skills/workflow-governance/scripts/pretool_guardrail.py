@@ -3,13 +3,16 @@
 Stdlib-only. The harness pipes one hook payload (JSON) to stdin and reads the
 decision JSON from stdout. Deny is signalled via stdout JSON with exit code 0
 (never via exit codes). Every failure mode -- malformed JSON, unknown payload
-shape, non-shell tool, unexpected internal error -- fails open cleanly
-(exit 0, allow-shaped stdout) so this guardrail can never wedge a harness.
+shape, non-shell tool, unexpected internal error -- fails open with exit 0
+and "no decision" stdout (which every harness reads as allow) so this
+guardrail can never wedge a harness.
 
 Tier-1 hard denies (no ``ask`` decisions, nothing else is inspected):
 - pip mutations: ``pip`` / ``pip3`` (or ``.exe`` variants), and
-  ``<python|python3|py> -m pip ...`` -- except read-only
-  ``list`` / ``show`` / ``check`` / ``help`` / ``--version`` / ``-V``.
+  ``<python|python3|py> -m pip ...`` -- the mutating subcommands
+  (``install`` / ``uninstall`` / ``download`` / ``wheel`` / ``freeze``) and
+  bare invocation without ``--version`` / ``-V`` / ``list`` / ``show`` /
+  ``check`` / ``help`` deny; read-only invocations are allowed.
 - ``git add -A`` / ``git add --all`` (stage explicit paths instead).
 - Unquoted POSIX heredocs (``<<`` / ``<<-``). Bash here-strings (``<<<``) and
   PowerShell here-strings (``@'...'@`` / ``@"..."@``) are NOT heredocs and
@@ -20,13 +23,17 @@ Expected invocation (wired by hook manifests in later tasks):
 
     uv run --no-project python skills/workflow-governance/scripts/pretool_guardrail.py
 
-Output contracts per harness:
-- Antigravity: deny -> ``{"decision": "deny", "reason": ...}``; allow -> ``{}``.
+Output contracts per harness ("no decision" = allow on every harness):
+- Antigravity: deny -> ``{"decision": "deny", "reason": ...}``; allow ->
+  ``{}`` -- the empty JSON object is reserved for responses that address
+  the Antigravity shape. Malformed JSON / unknown payload shape cannot be
+  attributed to a harness, so they also emit ``{}`` (valid JSON that every
+  harness parses as "no decision").
 - ZCode / DSH (Claude-Code-style): deny -> ``{"hookSpecificOutput":
   {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-  "permissionDecisionReason": ...}}``; allow -> empty stdout.
-- Malformed JSON / unknown payload shape: harness cannot be identified, so
-  stdout is ``{}`` -- valid JSON that every harness parses as "no decision".
+  "permissionDecisionReason": ...}}``; allow -> empty stdout. Empty stdout
+  is likewise "no decision" = allow on every harness, and is what an
+  unexpected internal error emits (the harness is unknown at that point).
 """
 
 from __future__ import annotations
@@ -44,7 +51,11 @@ _SHELL_TOOL_NAMES = {
 }
 
 # Read-only pip subcommands allowed even though mutating pip is banned.
-_PIP_READONLY = {"list", "show", "check", "help", "--version", "-V"}
+# Version flags (--version / -V) are deliberately NOT members: the scan in
+# _pip_mutation_reason skips args starting with "-" before any membership
+# check, so these entries would never match; flags-only pip invocations
+# (version or otherwise) are allowed by that function's fall-through.
+_PIP_READONLY = {"list", "show", "check", "help"}
 
 _PIP_EXES = {"pip", "pip3", "pip.exe", "pip3.exe"}
 _PY_EXES = {"python", "python3", "py", "python.exe", "python3.exe", "py.exe"}
@@ -249,14 +260,24 @@ def _tokenize_segment(seg: str) -> list[str]:
 # --------------------------------------------------------------------------
 
 def _pip_mutation_reason(args: list[str]) -> str | None:
-    """Deny reason for pip args unless the first real subcommand is read-only."""
+    """Deny reason for pip args unless the invocation is read-only.
+
+    Spec §3.3: the mutating subcommands (``install`` / ``uninstall`` /
+    ``download`` / ``wheel`` / ``freeze``) and bare invocation without
+    ``--version`` / ``-V`` / ``list`` / ``show`` / ``check`` / ``help``
+    deny. Read-only forms -- a ``list`` / ``show`` / ``check`` / ``help``
+    subcommand, or flags-only args such as ``pip --version`` / ``pip -V``
+    (help/version output, mutates nothing) -- allow.
+    """
+    if not args:
+        return _REASON_PIP  # bare `pip` / `python -m pip`: no read-only signal
     for arg in args:
         if arg.startswith("-"):
-            continue
+            continue  # flags (incl. --version / -V) never name a subcommand
         if arg in _PIP_READONLY:
             return None
         return _REASON_PIP
-    return None  # flags only / no subcommand: help or version output
+    return None  # flags only (incl. --version / -V): help or version output
 
 
 def evaluate_command(cmd: str) -> str | None:
@@ -353,7 +374,7 @@ def main() -> int:
     try:
         code, out, err = process_payload(sys.stdin.read())
     except Exception:
-        return 0  # absolute fail-open: never wedge the harness
+        return 0  # absolute fail-open: empty stdout = no decision = allow
     if out:
         sys.stdout.write(out + "\n")
     if err:

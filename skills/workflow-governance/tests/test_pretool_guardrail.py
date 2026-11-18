@@ -80,9 +80,14 @@ class PreToolGuardrailTests(unittest.TestCase):
         banned = [
             "pip install requests",
             "py -m pip install x",
+            "pip",  # bare invocation: no version/list/etc. signal (spec §3.3)
+            "pip3",
+            "python -m pip",
             "git add -A",
             "git add --all",
             "cat <<EOF\nhi\nEOF",
+            "cat <<'EOF'\nhi\nEOF",  # quoting the delimiter does not exempt it
+            "cat <<-EOF\nhi\nEOF",
             "cat <<-'END'",
         ]
         for cmd in banned:
@@ -94,9 +99,11 @@ class PreToolGuardrailTests(unittest.TestCase):
     def test_zcode_and_dsh_deny_schema_for_bash_and_pwsh(self):
         cases = [
             ("Bash", "pip install requests"),
+            ("Bash", "pip"),  # bare pip deny on the ZCode/DSH shape too
             ("bash", "git add -A"),
             ("pwsh", "git add --all"),
             ("pwsh", "cat <<EOF\nhi\nEOF"),
+            ("Bash", "cat <<'EOF'\nhi\nEOF"),
         ]
         for tool_name, cmd in cases:
             with self.subTest(tool=tool_name, command=cmd):
@@ -110,7 +117,11 @@ class PreToolGuardrailTests(unittest.TestCase):
             'echo "cat <<EOF"',
             "pip list",
             "pip show uv",
+            "pip --version",
+            "pip -V",
+            "pip help",
             "python -m pip --version",
+            "python -m pip check",
             "git add path/a.py path/b.py",
             "git clean -fd",
             "git restore foo.py",
@@ -138,6 +149,7 @@ class PreToolGuardrailTests(unittest.TestCase):
     def test_compound_commands_detect_offending_segment(self):
         banned = [
             "echo ok && git add -A",
+            "false || git add -A",
             "FOO=1 pip3 install x; ls",
             "git status | cat\npython3 -m pip uninstall y",
         ]
