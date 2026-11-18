@@ -30,7 +30,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 | superpowers-dev | `superpowers`（obra 主仓库克隆） | **上游自带**（名恰为 superpowers-dev；装的是主仓库 HEAD，非 dev 分支） | 上游清单 |
 | binance-skills-hub | `binance-skills-hub`（克隆，无官方清单） | **自建**根级 `marketplace.json`，脚本再生成：`skills/*/*/` 全量，version 取自各技能 frontmatter | 同左 |
 | obsidian-agent-skills | `..\obsidian-agent-skills`（自研） | 自研 `.claude-plugin/`（source `"./"`，commit 后 `marketplace update` 即生效，无需 push） | 自研维护 |
-| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 6 条）+ `scripts/validate-skills.mjs`（红线：禁根声明） | 各技能 plugin.json（与包级 package.json 同步 bump） |
+| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 7 条）+ `scripts/validate-skills.mjs`（红线：禁根声明） | 各技能 plugin.json（与包级 package.json 同步 bump） |
 
 - `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp；dsh 用 agent-extensions 里的克隆（frontend-design、skill-creator 两条），互不影响。
 - `zcode-plugins-official`（官方 CDN，url 源）：自动。
@@ -50,7 +50,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 
 ## 验证基线
 
-- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **6**（纯市场仓，一技能一插件：zcode-session、dsh-session、antigravity-session、opencode-free、agent-extensions-upgrade、create-readme）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
+- 条目数：openai-plugins **65**（62 个 `plugins/` 目录 + 2 条 CrowdStrike 外部引用 + 1 条 qodo 上游即坏）；personal-agent-extensions **7**（纯市场仓，一技能一插件：zcode-session、dsh-session、antigravity-session、opencode-free、agent-extensions-upgrade、create-readme、workflow-governance）；binance-skills-hub **21**；superpowers-dev、obsidian 各 **1**。对不上先查上游 diff，别误判成自己搞坏。
 - git 侧：`git log -1` 到预期提交；untracked 只该出现已知生成物（openai 的 `.claude-plugin/`、`.zcode-plugin/`；binance 的根级 `marketplace.json` 与技能目录 `.zcode-plugin/`）。
 
 ## 回退

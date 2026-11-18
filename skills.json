@@ -33,6 +33,11 @@
       "name": "create-readme",
       "path": "skills/create-readme",
       "description": "为当前项目创建或重写 README.md（vendor 自 github/awesome-copilot）：参考四个优秀范例、GFM 与 GitHub admonition 语法、克制 emoji。"
+    },
+    {
+      "name": "workflow-governance",
+      "path": "skills/workflow-governance",
+      "description": "深度流程治理与 Tier-1 命令护栏：深度 5 步管线与批次留痕、产物目录优先级、worktree 隔离与主树降级出口、检查点 WIP 提交、发布层门禁与新增门禁三要素、独立代码审查，附 PreToolUse 护栏脚本。"
     }
   ]
 }
