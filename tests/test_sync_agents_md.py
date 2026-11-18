@@ -54,7 +54,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                 self.assertNotIn("superpowers:workflow-governance", rendered)
 
                 # Check byte-size ceiling for the rendered target
-                size_budget = {"antigravity": 10500, "dsh": 10000, "zcode": 12500}
+                size_budget = {"antigravity": 9000, "dsh": 7200, "zcode": 10500}
                 self.assertLessEqual(
                     len(rendered.encode("utf-8")),
                     size_budget[target],

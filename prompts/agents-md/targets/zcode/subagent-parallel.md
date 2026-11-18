@@ -1,6 +1,4 @@
-- **子代理与并行**：**所有经 Agent 工具的子代理派发一律用 `~/.zcode/agents/` 具名类型**；会话主模型前缀为 `account:bigmodel-start-plan` 时统一用 `*-inherit` 镜像组，其余用常规组。严禁 `general-purpose` / `Explore`（出现即逃逸，须在批次记录说明理由），两组外不再追加新类型。
-  - **角色映射**：施工 → `impl-fast`（默认），命中 deep 触发枚举 → `impl-deep`；单任务审查 / 复审 / Builder Check → `review-fast`，命中 deep 触发枚举或全分支终审 → `review-deep`；只读探索（大面检索/定位排查）→ `explore-fast`（`start-plan` 会话均加 `-inherit` 后缀）。
-  - **deep 触发枚举**——两侧共享：触及公共契约（持久化格式、配置 schema、公共 API、事件契约）、鉴权/密钥/凭据/权限边界、并发/事务/原子性/竞态/一致性；impl 独占：多文件集成协调、架构/设计决策点、调试根因、同一任务 fast 档连续 3 轮未过（第 4 轮起）；review 独占：全分支终审（无条件）。
-  - **升档终止**：`impl-deep`（含 `-inherit`）仍卡住时不再重派，退回 brainstorming 重估设计或交人工。
-  - **派发台账**：每批次记一行：`<角色> | <类型> | <任务> | <选型理由> | <结果>`；机械检查：出现 `general-purpose` / `Explore` 即逃逸，`start-plan` 会话出现非 `-inherit` 类型即路由错误。
-  - 标准流程仅在明显收益时使用子代理；并行派发按 `superpowers:dispatching-parallel-agents`（注意“不该并行”情形）。
+- **子代理与并行**：经 Agent 工具一律用 `~/.zcode/agents/` 具名类型（主模型前缀 `account:bigmodel-start-plan` 加 `-inherit`）；禁 `general-purpose` / `Explore`（出现即逃逸，须在批次记录说明）。标准流程仅明显收益时派发；并行按 `superpowers:dispatching-parallel-agents`。
+  - **映射**：施工 `impl-fast`（deep → `impl-deep`）；单任务/复审/Builder Check `review-fast`（deep 或全分支终审 → `review-deep`）；只读探索 `explore-fast`。`impl-deep` 仍卡住不重派，退回 brainstorming 或交人工。
+  - **deep 触发枚举**：共享（公共契约/schema/API/事件、鉴权/密钥/权限、并发/事务/一致性）；impl 独占（多文件集成、架构决策、调试根因、`fast` 连续 3 轮未过第 4 轮起）；review 独占（全分支终审）。
+  - **台账**：每批次记 `<角色> | <类型> | <任务> | <选型理由> | <结果>`（出现 `general-purpose`/`Explore` 或 `start-plan` 缺 `-inherit` 即错误）。

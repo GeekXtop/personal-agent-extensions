@@ -6,14 +6,18 @@
 
 {{SLOT:prelude}}
 
-## 本节与技能的关系
+## 技能与规则
 
-本节仅覆盖 Superpowers 三处（另见通用规则例外），其余按技能正文执行。优先级：项目 {{PROJECT_RULE_FILES}} 显式要求 > 本节 > 技能正文；豁免仅限「覆盖技能」条目与此三处。{{EXTRA_SECTIONS_NOTE}}
+优先级：`项目 {{PROJECT_RULE_FILES}} 显式要求 > 本文件 > 技能正文`；仅覆盖 Superpowers 三处（另见通用规则例外），其余按正文执行不复述。{{EXTRA_SECTIONS_NOTE}}
 
-1. 定级——由本节判定，技能尺寸判断与 Spike 不改定级。
+1. 定级——由本文件判定，技能尺寸判断与 Spike 不改定级。
 2. 审批门——轻量与标准不等批准（覆盖 `{{SP_PREFIX}}brainstorming` 的 `<HARD-GATE>`：判小改动/项目不停等）。
 3. 产物目录兜底——见 `workflow-governance`。
 
+- 纯问答、方案评估、代码解释（不改文件）：不适用定级，不加载技能直接回答。
+- `{{SP_PREFIX}}using-superpowers` 1% 规则只管加载不管跑全套（先加载，不适用可不用）。
+- **轻量与标准不预加载管线技能**（覆盖技能；标准遇 bug/失败按需加载 `{{SP_PREFIX}}systematic-debugging`）；**深度必加载** `{{SP_PREFIX}}brainstorming`、`{{SP_PREFIX}}writing-plans`、`{{SP_PREFIX}}subagent-driven-development` / `{{SP_PREFIX}}executing-plans`、`{{SP_PREFIX}}using-git-worktrees`、`{{SP_PREFIX}}finishing-a-development-branch`。点名技能按场景必加载。
+- 加载须读 `SKILL.md` 并宣布 `Using [skill] to [purpose]`，未宣布视同未加载；用户点名 superpowers / spec / plan / brainstorming（含“头脑风暴”“需求探索”）一律走深度完整管线。
 {{SLOT:skill-loading}}
 
 ## 定级规则
