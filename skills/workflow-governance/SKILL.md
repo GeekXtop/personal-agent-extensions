@@ -23,7 +23,7 @@ description: Use before 深度流程 pipeline tasks (深度任务开工前), on 
 
 ## 产物目录与优先级
 
-**目录以技能正文为准，下表是技能未加载时的兜底；命名与模板归技能。**
+**产物是否存在由本节决定；目录以技能正文为准，下表是技能未加载时的兜底；命名与模板归技能。**
 
 - spec → `docs/superpowers/specs/`（`brainstorming`）
 - plan → `docs/superpowers/plans/`（`writing-plans`）
@@ -34,7 +34,7 @@ description: Use before 深度流程 pipeline tasks (深度任务开工前), on 
 
 - **Step 0**：建隔离工作树前先按 `using-git-worktrees` 判断是否已在隔离工作树内；再按其目录选择与 `git check-ignore` 校验建树，建后跑一次基线。**位置偏好项目根 `.worktrees/`，不再询问同意。**
 - **降级出口**：安装依赖与跑基线的成本明显高于隔离收益时可留在主工作树；但同一工作树有另一会话的在途改动、**且文件集可能重叠**时**不得**降级。降级必须把 `workspace: 主工作树 + 理由` 写进批次记录。
-- **留在主工作树时**：提交一律用显式路径 `git add <files>...`（`git add -A` / `--all` 由护栏硬拦）；提交前复核 `git status --short` 的未跟踪清单无越界，**并再查一次有无他人新落的文件——有则重跑**。清扫类命令（`git restore` / `git checkout --` / `git clean` 等）只由主 agent 本人执行，执行前列文件逐一确认，禁止整树清扫。
+- **留在主工作树时**：提交一律用显式路径 `git add <files>...`（`git add -A` / `--all` 由护栏硬拦）；提交前复核 `git status --short` 的未跟踪清单无越界，**并再查一次有无他人新落的文件——有则重跑**。清扫类命令（`git restore` / `git checkout --` / `git clean` 等）只由主 agent 本人执行，执行前列出将被回滚或删除的文件，逐一确认属于本任务且非他人在途，禁止整树清扫；subagent 一律不授予清扫类命令。
 - **检查点 WIP 提交**只在三个时刻落：即将执行清扫类命令、即将切换分支或工作树、回合结束时工作树要留给他人或跨会话；允许门禁未绿但须标 WIP，**推送或建 PR 前必须折叠或修正，不得留在分支末端**。
 
 ## 验证门禁与独立代码审查

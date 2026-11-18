@@ -49,6 +49,18 @@ class TestSyncAgentsMd(unittest.TestCase):
                 self.assertNotIn("{{", rendered)
                 self.assertNotIn("}}", rendered)
 
+                # Check workflow-governance referenced bare in every target
+                self.assertIn("workflow-governance", rendered)
+                self.assertNotIn("superpowers:workflow-governance", rendered)
+
+                # Check byte-size ceiling for the rendered target
+                size_budget = {"antigravity": 10500, "dsh": 10000, "zcode": 13000}
+                self.assertLessEqual(
+                    len(rendered.encode("utf-8")),
+                    size_budget[target],
+                    f"{target} rendered exceeds budget: {len(rendered.encode('utf-8'))} > {size_budget[target]} B",
+                )
+
                 # Check target-specific invariants
                 if target == "antigravity":
                     self.assertIn("子 Agent 算力分级调度", rendered)
