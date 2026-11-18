@@ -34,7 +34,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{SP_PREFIX}}": "",
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / GEMINI.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录、Artifact scratch 目录与项目声明的草稿目录",
-        "{{EXTRA_SECTIONS_NOTE}}": "本文件另有「子 Agent 算力分级调度」一节，其口径独立于本句的三处豁免清单。",
+        "{{EXTRA_SECTIONS_NOTE}}": "本文件另有「子 Agent 算力分级调度」「联网搜索」两节，其口径独立于本句的三处豁免清单。",
         "{{CODE_REVIEW_HINT}}": "（模型按算力分级表选型）",
     },
     "dsh": {
@@ -134,8 +134,8 @@ def render_target(target: str, repo_root: Path, local_dir: Path) -> str:
         slots["{{PRIVATE:zcode-crypto-desensitize}}"] = ""
 
     # 2. {{SLOT:prelude}}
-    if target == "zcode":
-        prelude_path = repo_root / "prompts" / "agents-md" / "targets" / "zcode" / "prelude-public.md"
+    if target in ("antigravity", "zcode"):
+        prelude_path = repo_root / "prompts" / "agents-md" / "targets" / target / "prelude-public.md"
         slots["{{SLOT:prelude}}"] = _read_fragment(prelude_path).strip()
     else:
         slots["{{SLOT:prelude}}"] = ""

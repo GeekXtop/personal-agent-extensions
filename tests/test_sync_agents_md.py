@@ -54,7 +54,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                 self.assertNotIn("superpowers:workflow-governance", rendered)
 
                 # Check byte-size ceiling for the rendered target
-                size_budget = {"antigravity": 10500, "dsh": 10000, "zcode": 13000}
+                size_budget = {"antigravity": 10500, "dsh": 10000, "zcode": 12500}
                 self.assertLessEqual(
                     len(rendered.encode("utf-8")),
                     size_budget[target],
@@ -64,6 +64,10 @@ class TestSyncAgentsMd(unittest.TestCase):
                 # Check target-specific invariants
                 if target == "antigravity":
                     self.assertIn("子 Agent 算力分级调度", rendered)
+                    self.assertIn("联网搜索", rendered)
+                    self.assertIn("search_web", rendered)
+                    self.assertIn("deepseek_web_search", rendered)
+                    self.assertIn("deepseek_web_fetch", rendered)
                     self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
                     self.assertIn('TypeName: "research", Model: "flash_lite"', rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)

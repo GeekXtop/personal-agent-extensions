@@ -1,7 +1,7 @@
 {
   "name": "workflow-governance",
   "displayName": "Workflow Governance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "深度流程治理与 Tier-1 命令护栏：深度 5 步管线与批次留痕、产物目录优先级、worktree 隔离与主树降级出口、检查点 WIP 提交、发布层门禁与新增门禁三要素、独立代码审查，附 PreToolUse 护栏脚本。",
   "category": "Developer Tools"
 }

@@ -67,9 +67,9 @@ class PreToolGuardrailTests(unittest.TestCase):
         self.assertTrue(hso["permissionDecisionReason"])
 
     def _allow_both(self, command):
-        """Allowed contract: "{}" on Antigravity, "" on ZCode/DSH, exit 0, clean stderr."""
+        """Allowed contract: {"decision": "allow"} on Antigravity, "" on ZCode/DSH."""
         code, out, err = guard.process_payload(json.dumps(antigravity_payload(command)))
-        self.assertEqual((code, out, err), (0, "{}", ""))
+        self.assertEqual((code, out, err), (0, json.dumps({"decision": "allow"}), ""))
         for tool_name in ("Bash", "pwsh"):
             code, out, err = guard.process_payload(json.dumps(harness_payload(tool_name, command)))
             self.assertEqual((code, out, err), (0, "", ""))
@@ -85,6 +85,10 @@ class PreToolGuardrailTests(unittest.TestCase):
             "python -m pip",
             "git add -A",
             "git add --all",
+            "git -C repo add -A",
+            "git --no-pager -c core.autocrlf=false add --all",
+            "py -3.12 -m pip install requests",
+            "python -u -m pip uninstall y",
             "cat <<EOF\nhi\nEOF",
             "cat <<'EOF'\nhi\nEOF",  # quoting the delimiter does not exempt it
             "cat <<-EOF\nhi\nEOF",
@@ -138,6 +142,8 @@ class PreToolGuardrailTests(unittest.TestCase):
         allowed = [
             "@'\nline1\n'@",
             "@\"\nline1\n\"@",
+            "@'\r\nline1\r\n'@",
+            "@\"\r\nline1\r\n\"@",
             'grep foo <<< "bar"',
         ]
         for cmd in allowed:
@@ -161,11 +167,11 @@ class PreToolGuardrailTests(unittest.TestCase):
     # ---- 6. non-shell tools and malformed JSON fail open ----------------
 
     def test_non_shell_tools_and_malformed_json_fail_open(self):
-        # Antigravity non-shell tool -> harness-identified allow "{}".
+        # Antigravity non-shell tool -> {"decision": "allow"}.
         code, out, err = guard.process_payload(
             json.dumps({"toolCall": {"name": "read_file", "args": {"Path": "x"}}})
         )
-        self.assertEqual((code, out, err), (0, "{}", ""))
+        self.assertEqual((code, out, err), (0, json.dumps({"decision": "allow"}), ""))
 
         # ZCode/DSH non-shell tool -> harness-identified allow "".
         code, out, err = guard.process_payload(
@@ -173,13 +179,24 @@ class PreToolGuardrailTests(unittest.TestCase):
         )
         self.assertEqual((code, out, err), (0, "", ""))
 
-        # Malformed JSON -> harness unknown; "{}" is valid-JSON fail-open for both.
-        code, out, err = guard.process_payload("{bad json")
-        self.assertEqual((code, out, err), (0, "{}", ""))
+        # Malformed JSON / unknown shape without Antigravity env -> empty stdout fail-open.
+        orig_env = os.environ.copy()
+        try:
+            os.environ.pop("PLUGIN_ROOT", None)
+            os.environ.pop("CLAUDE_PLUGIN_ROOT", None)
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)
+            code, out, err = guard.process_payload("{bad json")
+            self.assertEqual((code, out, err), (0, "", ""))
+            code, out, err = guard.process_payload(json.dumps({"unrelated": True}))
+            self.assertEqual((code, out, err), (0, "", ""))
 
-        # Valid JSON of unknown shape -> same fail-open.
-        code, out, err = guard.process_payload(json.dumps({"unrelated": True}))
-        self.assertEqual((code, out, err), (0, "{}", ""))
+            # Under Antigravity env (PLUGIN_ROOT only) -> {"decision": "allow"}.
+            os.environ["PLUGIN_ROOT"] = "C:/fake/plugin"
+            code, out, err = guard.process_payload("{bad json")
+            self.assertEqual((code, out, err), (0, json.dumps({"decision": "allow"}), ""))
+        finally:
+            os.environ.clear()
+            os.environ.update(orig_env)
 
 
 if __name__ == "__main__":

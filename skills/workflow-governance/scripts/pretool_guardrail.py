@@ -23,22 +23,21 @@ Expected invocation (wired by hook manifests in later tasks):
 
     uv run --no-project python skills/workflow-governance/scripts/pretool_guardrail.py
 
-Output contracts per harness ("no decision" = allow on every harness):
+Output contracts per harness:
 - Antigravity: deny -> ``{"decision": "deny", "reason": ...}``; allow ->
-  ``{}`` -- the empty JSON object is reserved for responses that address
-  the Antigravity shape. Malformed JSON / unknown payload shape cannot be
-  attributed to a harness, so they also emit ``{}`` (valid JSON that every
-  harness parses as "no decision").
+  ``{"decision": "allow"}`` (``decision`` is required by Antigravity hooks).
 - ZCode / DSH (Claude-Code-style): deny -> ``{"hookSpecificOutput":
   {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-  "permissionDecisionReason": ...}}``; allow -> empty stdout. Empty stdout
-  is likewise "no decision" = allow on every harness, and is what an
-  unexpected internal error emits (the harness is unknown at that point).
+  "permissionDecisionReason": ...}}``; allow -> empty stdout.
+- Malformed JSON / unknown payload shape / unexpected internal error: fail open
+  emitting ``{"decision": "allow"}`` when ``PLUGIN_ROOT`` (Antigravity) is set,
+  otherwise empty stdout.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
@@ -59,8 +58,14 @@ _PIP_READONLY = {"list", "show", "check", "help"}
 
 _PIP_EXES = {"pip", "pip3", "pip.exe", "pip3.exe"}
 _PY_EXES = {"python", "python3", "py", "python.exe", "python3.exe", "py.exe"}
+_GIT_VALUE_FLAGS = {
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace",
+    "--exec-path", "--super-prefix", "--config-env", "--list-cmds",
+}
+_PY_VALUE_FLAGS = {"-W", "-X", "--check-hash-based-pycs"}
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_ANTIGRAVITY_ALLOW = json.dumps({"decision": "allow"})
 
 # Concise denial reasons (harnesses surface these back to the model).
 _REASON_HEREDOC = (
@@ -280,11 +285,58 @@ def _pip_mutation_reason(args: list[str]) -> str | None:
     return None  # flags only (incl. --version / -V): help or version output
 
 
+def _extract_git_subcommand_and_args(args: list[str]) -> tuple[str, list[str]] | None:
+    """Skip leading git global options (-C dir, -c k=v, --no-pager, etc.)
+    and return ``(subcommand, remaining_args)``."""
+    i = 0
+    n = len(args)
+    while i < n:
+        arg = args[i]
+        if arg == "--":
+            return None
+        if arg in _GIT_VALUE_FLAGS:
+            i += 2
+            continue
+        if arg.startswith("-"):
+            i += 1
+            continue
+        return (arg, args[i + 1 :])
+    return None
+
+
+def _extract_py_m_pip_args(args: list[str]) -> list[str] | None:
+    """Skip leading python/py interpreter flags (-u, -3.12, -W ..., etc.)
+    before ``-m pip`` and return pip's trailing arguments, or None."""
+    i = 0
+    n = len(args)
+    while i < n:
+        arg = args[i]
+        if arg == "--" or arg == "-c":
+            return None
+        if arg == "-m":
+            if i + 1 >= n:
+                return None
+            module = re.split(r"[/\\]", args[i + 1])[-1].lower()
+            return args[i + 2 :] if module in ("pip", "pip3") else None
+        if arg.startswith("-m") and len(arg) > 2:
+            module = re.split(r"[/\\]", arg[2:])[-1].lower()
+            return args[i + 1 :] if module in ("pip", "pip3") else None
+        if arg in _PY_VALUE_FLAGS:
+            i += 2
+            continue
+        if arg.startswith("-"):
+            i += 1
+            continue
+        return None  # positional script file before -m
+    return None
+
+
 def evaluate_command(cmd: str) -> str | None:
     """Return the Tier-1 denial reason for ``cmd``, or None if allowed."""
-    if _has_unquoted_posix_heredoc(cmd):
+    normalized = cmd.replace("\r\n", "\n").replace("\r", "\n")
+    if _has_unquoted_posix_heredoc(normalized):
         return _REASON_HEREDOC
-    for seg in _split_shell_segments(cmd):
+    for seg in _split_shell_segments(normalized):
         tokens = _tokenize_segment(seg)
         if not tokens:
             continue
@@ -294,18 +346,20 @@ def evaluate_command(cmd: str) -> str | None:
             reason = _pip_mutation_reason(args)
             if reason:
                 return reason
-        elif exe in _PY_EXES and len(args) >= 2 and args[0] == "-m":
-            module = re.split(r"[/\\]", args[1])[-1].lower()
-            if module in ("pip", "pip3"):
-                reason = _pip_mutation_reason(args[2:])
+        elif exe in _PY_EXES:
+            pip_args = _extract_py_m_pip_args(args)
+            if pip_args is not None:
+                reason = _pip_mutation_reason(pip_args)
                 if reason:
                     return reason
-        elif exe == "git" and args and args[0] == "add":
-            for arg in args[1:]:
-                if arg == "--":
-                    break  # everything after -- is a path, even "-A"
-                if arg in ("-A", "--all"):
-                    return _REASON_GIT_ADD_ALL
+        elif exe == "git":
+            parsed = _extract_git_subcommand_and_args(args)
+            if parsed is not None and parsed[0] == "add":
+                for arg in parsed[1]:
+                    if arg == "--":
+                        break  # everything after -- is a path, even "-A"
+                    if arg in ("-A", "--all"):
+                        return _REASON_GIT_ADD_ALL
     return None
 
 
@@ -313,18 +367,24 @@ def evaluate_command(cmd: str) -> str | None:
 # Harness payload routing
 # --------------------------------------------------------------------------
 
+def _is_antigravity_env() -> bool:
+    return bool(os.environ.get("PLUGIN_ROOT")) and not os.environ.get(
+        "CLAUDE_PLUGIN_ROOT"
+    ) and not os.environ.get("CLAUDE_PROJECT_DIR")
+
+
 def _process_antigravity(tool_call: dict) -> tuple[int, str, str]:
     name = tool_call.get("name")
     args = tool_call.get("args")
     if name != "run_command" or not isinstance(args, dict):
-        return (0, "{}", "")
+        return (0, _ANTIGRAVITY_ALLOW, "")
     cmd = args.get("CommandLine")
     if not isinstance(cmd, str) or not cmd.strip():
-        return (0, "{}", "")
+        return (0, _ANTIGRAVITY_ALLOW, "")
     reason = evaluate_command(cmd)
     if reason:
         return (0, json.dumps({"decision": "deny", "reason": reason}), "")
-    return (0, "{}", "")
+    return (0, _ANTIGRAVITY_ALLOW, "")
 
 
 def _process_zcode_dsh(tool_name: str, tool_input: object) -> tuple[int, str, str]:
@@ -347,17 +407,14 @@ def _process_zcode_dsh(tool_name: str, tool_input: object) -> tuple[int, str, st
 
 
 def process_payload(raw_stdin: str) -> tuple[int, str, str]:
-    """Route one hook payload: (exit_code, stdout_text, stderr_text).
-
-    Unknown/malformed payloads yield ``(0, "{}", "")`` -- ``{}`` is valid JSON
-    that both harness families parse as "no decision" (fail open).
-    """
+    """Route one hook payload: (exit_code, stdout_text, stderr_text)."""
+    fallback = _ANTIGRAVITY_ALLOW if _is_antigravity_env() else ""
     try:
         data = json.loads(raw_stdin)
     except ValueError:
-        return (0, "{}", "")
+        return (0, fallback, "")
     if not isinstance(data, dict):
-        return (0, "{}", "")
+        return (0, fallback, "")
 
     tool_call = data.get("toolCall")
     if isinstance(tool_call, dict):  # Antigravity
@@ -367,14 +424,16 @@ def process_payload(raw_stdin: str) -> tuple[int, str, str]:
     if isinstance(tool_name, str):  # ZCode / DSH
         return _process_zcode_dsh(tool_name, data.get("tool_input"))
 
-    return (0, "{}", "")  # unrecognized shape: fail open
+    return (0, fallback, "")  # unrecognized shape: fail open
 
 
 def main() -> int:
     try:
         code, out, err = process_payload(sys.stdin.read())
     except Exception:
-        return 0  # absolute fail-open: empty stdout = no decision = allow
+        if _is_antigravity_env():
+            sys.stdout.write(_ANTIGRAVITY_ALLOW + "\n")
+        return 0
     if out:
         sys.stdout.write(out + "\n")
     if err:
