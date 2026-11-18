@@ -258,9 +258,9 @@ class TestLoadSecrets(unittest.TestCase):
 
 
 class TestRepoMcpJsonContract(unittest.TestCase):
-    def test_repo_source_has_byob_and_context7_with_placeholder(self):
+    def test_repo_source_has_managed_servers_with_placeholders(self):
         canon = load_canonical(REPO)
-        self.assertEqual(set(canon["servers"]), {"byob", "context7"})
+        self.assertEqual(set(canon["servers"]), {"byob", "context7", "deepseek-web"})
         ctx = canon["servers"]["context7"]
         self.assertEqual(ctx["type"], "http")
         self.assertEqual(ctx["url"], "https://mcp.context7.com/mcp")
@@ -272,6 +272,11 @@ class TestRepoMcpJsonContract(unittest.TestCase):
             byob["targets"], ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
         )
         self.assertEqual(ctx["targets"], byob["targets"])
+        dsw = canon["servers"]["deepseek-web"]
+        self.assertEqual(dsw["type"], "stdio")
+        self.assertEqual(dsw["command"], "node")
+        self.assertEqual(dsw["env"], {"DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY}"})
+        self.assertEqual(dsw["targets"], ["antigravity"])
 
 
 class TestAtomicWrite(unittest.TestCase):
