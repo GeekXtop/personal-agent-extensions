@@ -4,6 +4,6 @@
 
 - **默认主力**：纯 `Hydrogen`/`Flash` 主会话用 `Model: "inherit"`；`Orchestrator`/`Neon`/`Claude`/不确定用 `Model: "flash"`（防误烧高价池/继承复合调度）。适用：常规编码/CRUD/单测/文档/调研、`brainstorming` Builder Check、SDD Implementer（R1~R3）/ Task Reviewer。
 - **轻量探针**：`Model: "flash_lite"`，用于大面积只读检索/定位/日志粗排（见「子代理与并行」）。
-- **旗舰升舱**（`Claude` 优先、耗尽改 `Neon`，不用 `Argon`）：命中 1) 锁/死锁/竞态/内存泄漏；2) 鉴权/Token、加解密、资金、越权审计；3) 核心 ORM/DB、跨 5+ 模块抽象、协议与 AST 解析；4) `flash` 连续 3 轮未过（第 4 轮起）。
+- **旗舰升舱**（`Claude Medium` 优先、耗尽改 `Neon High`）：命中 1) 锁/死锁/竞态/内存泄漏；2) 鉴权/Token、加解密、资金、越权审计；3) 核心 ORM/DB、跨 5+ 模块抽象、协议与 AST 解析；4) `flash` 连续 3 轮未过（第 4 轮起）。
   - 路由：`Neon`/`Claude` 主会话直接扛规划与审计，确需独立强执行或命中 4) 用 `invoke_subagent(..., Model: "pro")`；纯 `Hydrogen`/`Flash` 主会话或显式 `/swarm` 需指定跨模型升舱时，先 `swarm(action="models", all=true)` 查额度再 `swarm(action="add", ...)` 派单工（只读 `"inherit"`、写码 `"share"`、不加 `swarm_monitor`，合入后 `kill`；不可嵌套回退 `Model: "pro"`）。
 - **子 Agent 铁律**：仅按委派执行并汇报；豁免定级与管线加载，禁再调 `invoke_subagent`/`swarm`（禁 commit/清扫同上）。
