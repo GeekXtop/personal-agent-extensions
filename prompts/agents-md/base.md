@@ -57,12 +57,12 @@
 {{SLOT:subagent-parallel}}
 - workspace 隔离：需隔离或执行计划前建工作树（偏好 `.worktrees/`，细则见 `workflow-governance`）；主工作树提交用显式路径 `git add <files>...`，不新建认领/编年史协调文件。
 - 绿即提交：每个语义自洽、验证绿、可独立回退的里程碑即提交（默认按任务，修复折入同提交）；探索期试错不攒中间提交；检查点与 WIP 折叠见 `workflow-governance`。
-- 清扫/回滚：`git restore` / `checkout --` / `clean` / `reset --hard` 仅主 agent 自核清单属本任务后执行；`git commit` 与清扫命令仅主 agent 可执行，子代理严禁。
+- 清扫/回滚：`git restore` / `checkout --` / `clean` / `reset --hard` 仅主 agent 自核清单属本任务且非他人在途后执行；`git commit` 与清扫命令仅主 agent 可执行，子代理严禁。
 - 升降级棘轮：复杂度/范围扩大或假设错立即升级并说明（保留有效工作）；确认风险更低可说明理由降级（工作量不算，不解除技能尺寸只升不降）。要求完整 Superpowers/严格 TDD/独立审查时服从；快速原型可降级，不绕过破坏性操作确认。
 
 ## 验证与审查
 
-按 `{{SP_PREFIX}}verification-before-completion` 执行（轻量不加载但四铁律与提交门禁照用）：当前状态证据（本消息内或改动未变）、证据跨阶段存续、独立查子代理 diff、回归先红后绿。
+按 `{{SP_PREFIX}}verification-before-completion` 执行（轻量不加载但四铁律与提交门禁照用）：当前状态证据（本消息内或改动未变）、证据跨阶段存续、独立查子代理 diff、回归先红后绿；提交前单次核对 status 无越界。
 
 - 验证分层（按依赖图或显式映射选受影响测试）：迭代=改后跑受影响测试；提交门禁=受影响 lint+类型+测试全绿（CI 门禁从其约定），红不得后补；全量=跨模块/契约/共享依赖/发布配置/收尾及推送前。重型验证串行，框架并发先测再调。
 - 独立审查{{CODE_REVIEW_HINT}}、发布层门禁、新增门禁三要素见 `workflow-governance`。
