@@ -1,6 +1,6 @@
 - **子代理与并行**：经 Agent 工具一律用 `~/.zcode/agents/` 具名类型，禁 `general-purpose` / `Explore`（例外须记理由）。标准任务大面检索与机械实现积极派 `*-fast`；前缀 `account:bigmodel-start-plan` 时加 `-inherit` 且主会话默认直做；并行按 `superpowers:dispatching-parallel-agents`。
   - **映射**：施工 `impl-fast`（deep → `impl-deep`）；单任务/复审/Builder Check `review-fast`（deep 或全分支终审 → `review-deep`）；只读探索 `explore-fast`。`impl-deep` 仍卡住不重派，退回 brainstorming 或交人工。
-  - **deep 触发枚举**：共享（公共契约/schema/API/事件、鉴权/密钥/权限、并发/事务/一致性）；impl 独占（多文件集成、架构决策、调试根因、`fast` 连续 3 轮未过第 4 轮起）；review 独占（全分支终审）。
+  - **deep 触发枚举**：共享（深度 1-3 项）；impl 独占（多文件集成、架构决策、调试根因、`fast` 连续 3 轮未过第 4 轮起）；review 独占（全分支终审）。
   - **台账**：每批次记 `<角色> | <类型> | <任务> | <选型理由> | <结果>`（出现禁名或漏 `-inherit` 即错）。
-  - **子代理豁免**：仅按委派执行，豁免定级与管线加载，禁套娃、`git commit` 及清扫命令。
+  - **子代理豁免**：仅按委派执行，豁免定级与管线加载，禁套娃。
 - **卡点**：缺关键事实时仅 1 句指出，不造选项菜单。

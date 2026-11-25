@@ -1,1 +1,1 @@
-- Antigravity 口径：技能用裸名（`read_file` 读 `SKILL.md` 即加载）；轻量/标准不建 Task Artifact（todo），仅深度带 checklist 时维护。
+- Antigravity 口径：技能用裸名（`read_file` 读 `SKILL.md` 即加载）；todo 对应 Task Artifact。

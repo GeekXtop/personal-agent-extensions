@@ -16,8 +16,8 @@
 
 - 纯问答、方案评估、代码解释（不改文件）：不适用定级，不加载技能直接回答。
 - `{{SP_PREFIX}}using-superpowers` 1% 规则只管加载不管跑全套（先加载，不适用可不用）。
-- **轻量与标准不预加载管线技能**（覆盖技能；标准遇 bug/失败按需加载 `{{SP_PREFIX}}systematic-debugging`）；**深度必加载** `{{SP_PREFIX}}brainstorming`、`{{SP_PREFIX}}writing-plans`、`{{SP_PREFIX}}subagent-driven-development` / `{{SP_PREFIX}}executing-plans`、`{{SP_PREFIX}}using-git-worktrees`、`{{SP_PREFIX}}finishing-a-development-branch`。点名技能按场景必加载。
-- 加载须读 `SKILL.md` 并宣布 `Using [skill] to [purpose]`，未宣布视同未加载；用户点名 superpowers / spec / plan / brainstorming（含“头脑风暴”“需求探索”）一律走深度完整管线。
+- **轻量与标准不预加载管线技能**（覆盖技能；标准遇 bug/失败按需加载 `{{SP_PREFIX}}systematic-debugging`）；**深度**按 `workflow-governance` 5 步管线加载对应技能；点名技能按场景必加载。
+- 加载须读 `SKILL.md` 并宣布 `Using [skill] to [purpose]`（未宣布视同未加载）；轻量/标准不建 todo，仅深度带 checklist 时维护；用户点名 superpowers / spec / plan / brainstorming（含“头脑风暴”“需求探索”）一律走深度完整管线。
 {{SLOT:skill-loading}}
 
 ## 定级规则
@@ -55,14 +55,14 @@
 - TDD：新功能/修缺陷/重构/行为变更按 `{{SP_PREFIX}}test-driven-development` Iron Law（先写失败测试）；例外：一次性原型、生成代码、配置文件。轻量不加载；已有针对性测试可省循环，新增回归先写测试跑红、再改码跑绿（不回退已绿代码重演）。
 - 执行节奏：轻量/标准精准检索直达目标即改，以测试反馈代脑内推演，禁泛读无关文件与顺手扩写；验证全绿且单次 `git status --short` 无越界即停，禁二次自查。
 {{SLOT:subagent-parallel}}
-- workspace 隔离：需隔离或执行计划前建工作树（偏好 `.worktrees/`，细则见 `workflow-governance`）；主工作树提交用显式路径 `git add <files>...`（禁 `git add -A`），不新建认领/编年史协调文件。
-- 绿即提交：每个语义自洽、验证绿、可独立回退的里程碑即提交（默认按任务，修复折入同提交）；仅主 agent 提交；探索期试错不攒中间提交；检查点与 WIP 折叠见 `workflow-governance`。
-- 清扫/回滚：`git restore` / `checkout --` / `clean` / `reset --hard` 仅主 agent 自核清单属本任务后执行；子代理严禁 `git commit` 与清扫命令。
+- workspace 隔离：需隔离或执行计划前建工作树（偏好 `.worktrees/`，细则见 `workflow-governance`）；主工作树提交用显式路径 `git add <files>...`，不新建认领/编年史协调文件。
+- 绿即提交：每个语义自洽、验证绿、可独立回退的里程碑即提交（默认按任务，修复折入同提交）；探索期试错不攒中间提交；检查点与 WIP 折叠见 `workflow-governance`。
+- 清扫/回滚：`git restore` / `checkout --` / `clean` / `reset --hard` 仅主 agent 自核清单属本任务后执行；`git commit` 与清扫命令仅主 agent 可执行，子代理严禁。
 - 升降级棘轮：复杂度/范围扩大或假设错立即升级并说明（保留有效工作）；确认风险更低可说明理由降级（工作量不算，不解除技能尺寸只升不降）。要求完整 Superpowers/严格 TDD/独立审查时服从；快速原型可降级，不绕过破坏性操作确认。
 
 ## 验证与审查
 
-按 `{{SP_PREFIX}}verification-before-completion` 执行（轻量不加载但四铁律与提交门禁照用）：当前状态证据（本消息内或改动未变）、证据跨阶段存续、独立查子代理 diff、新增回归先红后绿；提交前单次核对 status/diff 无越界即止。
+按 `{{SP_PREFIX}}verification-before-completion` 执行（轻量不加载但四铁律与提交门禁照用）：当前状态证据（本消息内或改动未变）、证据跨阶段存续、独立查子代理 diff、回归先红后绿。
 
 - 验证分层（按依赖图或显式映射选受影响测试）：迭代=改后跑受影响测试；提交门禁=受影响 lint+类型+测试全绿（CI 门禁从其约定），红不得后补；全量=跨模块/契约/共享依赖/发布配置/收尾及推送前。重型验证串行，框架并发先测再调。
-- 独立审查、发布层门禁、新增门禁三要素见 `workflow-governance`；SDD 每任务后与合并 main 前强制派发{{CODE_REVIEW_HINT}}。
+- 独立审查{{CODE_REVIEW_HINT}}、发布层门禁、新增门禁三要素见 `workflow-governance`。

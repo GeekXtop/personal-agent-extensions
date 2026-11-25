@@ -1,1 +1,1 @@
-- DSH 口径：技能用裸名（禁 `superpowers:` 前缀）；轻量/标准不建 todo，仅深度带 checklist 时维护。
+- DSH 口径：技能用裸名（禁 `superpowers:` 前缀）。

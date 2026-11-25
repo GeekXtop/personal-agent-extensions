@@ -1,1 +1,1 @@
-- ZCode 口径：Superpowers 技能按 `superpowers:<name>` 调用；轻量/标准不建 todo，仅深度带 checklist 时维护。
+- ZCode 口径：Superpowers 技能按 `superpowers:<name>` 调用。
