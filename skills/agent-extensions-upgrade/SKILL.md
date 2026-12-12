@@ -7,20 +7,23 @@ description: Use when asked to upgrade or update the shared agent-extensions rep
 
 ## 概述
 
-本技能管辖共享实体仓 `E:/Developer/01-GeekXtop/_AI/agent-extensions`（上游克隆 + 自建市场仓，原 skill-repos）的升级。**跨 harness**：统一入口可从任意 harness 会话执行（纯 stdlib + git + 一次 zcode CLI 调用）；dsh 侧消费是 LIVE 目录读取，跑完脚本即生效、无额外步骤——dsh 没有插件缓存，本技能中 `plugins update` 与注册表排查仅适用于 zcode 侧。
+本技能管辖共享实体仓 `E:/Developer/01-GeekXtop/_AI/agent-extensions`（上游克隆 + 自建市场仓，原 skill-repos）及关联跨端工具仓的升级。**跨 harness**：统一入口可从任意 harness 会话执行（纯 stdlib + git + 一次 zcode CLI 调用）：
+- **dsh 侧**：`customSkillDirs` LIVE 直读实体技能目录，跑完脚本即生效、无插件缓存。
+- **Antigravity 侧**：`~/.gemini/config/{plugins.json, skills.json, mcp_config.json}` LIVE 直读各实体仓库与本地 MCP 入口，拉取即生效；脚本末尾的 `== antigravity ==` 步骤负责只读核验挂载路径、本地 MCP 入口，并在 LS 在线时通过 `GetAllPlugins` 核对实时版本。
+- **zcode 侧**：存在市场与插件缓存，脚本执行 `marketplace update` 与 `plugins update`（注册表排查仅适用于 zcode 侧）。
 
 zcode 侧注册表：`~/.zcode/cli/plugins/known_marketplaces.json`（市场与 source 类型）、`installed_plugins.json`（已装插件，按 `marketplace` 归属）。CLI 是 npm 全局包，**不在 Git Bash 的 PATH**，一律全路径：`"C:\Users\Wilbu\AppData\Roaming\npm\zcode.cmd" plugins ...`。
 
-**统一升级入口**（所有 directory 市场一步到位）：
+**统一升级入口**（所有仓库与 Antigravity 核验一步到位）：
 
 ```bash
-uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py"            # 全部
-uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py" openai-plugins binance-skills-hub   # 指定
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py"                             # 全部（含 antigravity）
+uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/personal-agent-extensions/skills/agent-extensions-upgrade/scripts/update-sources.py" openai-plugins antigravity     # 指定目标
 ```
 
 脚本随本技能分发（`scripts/update-sources.py`，git 托管于 personal-agent-extensions 仓），路径锚定 `__file__`，从任意目录、任意 harness 会话执行等价。
 
-脚本职责：上游克隆 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐并同步版本；各 directory 市场 `marketplace update` 与已装插件 `plugins update`；obsidian 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；personal-agent-extensions 的未提交提醒 + validator。
+脚本职责：按仓库各自跟踪的远端（`origin`/`upstream`）做 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐并同步版本；各 directory/远端市场 `marketplace update` 与已装插件 `plugins update`；`obsidian-agent-skills` 与 `deepseek-web-plugin` 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；`byob` 有新提交时给出按需重建/重载扩展提示；`personal-agent-extensions` 的未提交提醒 + validator + 已装插件刷新；最后执行 `antigravity` 只读挂载与 LS 实时核验。
 
 ## 市场地图（2026-10-26 布局）
 
@@ -30,11 +33,14 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 | superpowers-dev | `superpowers`（obra 主仓库克隆） | **上游自带**（名恰为 superpowers-dev；装的是主仓库 HEAD，非 dev 分支） | 上游清单 |
 | binance-skills-hub | `binance-skills-hub`（克隆，无官方清单） | **自建**根级 `marketplace.json`，脚本再生成：`skills/*/*/` 全量，version 取自各技能 frontmatter | 同左 |
 | obsidian-agent-skills | `..\obsidian-agent-skills`（自研） | 自研 `.claude-plugin/`（source `"./"`，commit 后 `marketplace update` 即生效，无需 push） | 自研维护 |
-| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 7 条）+ `scripts/validate-skills.mjs`（红线：禁根声明） | 各技能 plugin.json（与包级 package.json 同步 bump） |
+| personal-agent-extensions | `personal-agent-extensions`（自建合集，**纯市场仓**：一技能一插件一目录，根无插件声明，每技能目录带 `.zcode-plugin/plugin.json` 与 `.antigravity-plugin/plugin.json` 含 version——2026-10-26 整改，曾两次改形：先拆 4 条遇根声明幽灵，并回单条又损粒度，最终拆根声明成纯市场仓） | 自建双清单（`skills.json` + `.claude-plugin/marketplace.json` 7 条）+ `scripts/validate-skills.mjs`（红线：禁根声明，双端清单 `version` 强制一致） | 各技能双端 plugin.json（同步 bump） |
+| byob | `..\byob`（跨端 MCP 实体，跟踪 `upstream/main`） | 无（纯仓库同步；有代码/扩展变动时按需 `bun install && bun run setup` 并重载 Chrome 扩展） | 仓内 `package.json` |
+| deepseek-web-plugin | `..\deepseek-web-plugin`（跨端 MCP 实体 + zcode github 源市场，`allow-ahead`） | 上游 github 清单 | 仓内 `package.json` |
 
-- `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp；dsh 用 agent-extensions 里的克隆（frontend-design、skill-creator 两条），互不影响。
+- `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp / frontend-design；dsh 与 Antigravity 用 agent-extensions 里的克隆，互不影响。
 - `zcode-plugins-official`（官方 CDN，url 源）：自动。
 - **dsh 侧**：desktop/web 两个 profile 的 `customSkillDirs` LIVE 直引上述实体的 skills 目录（superpowers、obsidian、openai 的 build-web-apps、personal-agent-extensions、claude 克隆两条），pull/commit 后 watch 自动重扫，**勿在 dsh 侧造副本**；改两条 profile 任一须同步另一条。
+- **Antigravity 侧**：`~/.gemini/config/plugins.json`、`skills.json` 与 `mcp_config.json` LIVE 直引本地实体目录与 MCP 入口（独立插件目录 `~/.gemini/config/plugins` 为空），`update-sources.py` 的 `antigravity` 目标负责只读校验上述挂载与本地 LS 实时状态。
 
 ## 升级流程
 

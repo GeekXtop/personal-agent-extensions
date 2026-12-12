@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -83,6 +84,163 @@ class RegenBinanceManifestTest(unittest.TestCase):
         rebuilt = json.loads(self.plugin_json().read_text(encoding="utf-8"))
         self.assertEqual(rebuilt["version"], "1.15.0")
         self.assertEqual(rebuilt["skills"], ["./"])
+
+
+class SyncUpstreamRemoteTest(unittest.TestCase):
+    def _git(self, cwd: Path, *args: str) -> str:
+        res = subprocess.run(
+            ["git", "-C", str(cwd), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        )
+        return res.stdout.strip()
+
+    def test_repos_include_antigravity_mcp_entries(self):
+        self.assertIn("byob", update_sources.REPOS)
+        self.assertIn("deepseek-web-plugin", update_sources.REPOS)
+
+    def test_sync_upstream_supports_non_origin_remote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bare = root / "remote.git"
+            seed = root / "seed"
+            local = root / "local"
+
+            subprocess.run(["git", "init", "--bare", "--initial-branch=main", str(bare)], check=True, capture_output=True)
+            subprocess.run(["git", "clone", str(bare), str(seed)], check=True, capture_output=True)
+            (seed / "README.md").write_text("v1\n", encoding="utf-8")
+            self._git(seed, "add", "README.md")
+            self._git(seed, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "init")
+            self._git(seed, "push", "-u", "origin", "main")
+
+            subprocess.run(["git", "clone", "-o", "upstream", str(bare), str(local)], check=True, capture_output=True)
+
+            (seed / "README.md").write_text("v2\n", encoding="utf-8")
+            self._git(seed, "add", "README.md")
+            self._git(seed, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "upstream update")
+            self._git(seed, "push", "origin", "main")
+            expected_head = self._git(seed, "rev-parse", "HEAD")
+
+            self.assertTrue(update_sources.sync_upstream("byob", local))
+            self.assertEqual(self._git(local, "rev-parse", "HEAD"), expected_head)
+
+
+class CheckAntigravityTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.config_dir = self.root / "config"
+        self.config_dir.mkdir()
+        self.plugin_dir = self.root / "plugins-mount"
+        self.plugin_dir.mkdir()
+        self.skill_dir = self.root / "skills-mount"
+        self.skill_dir.mkdir()
+        self.exe_file = self.root / "runner.exe"
+        self.exe_file.write_text("exe", encoding="utf-8")
+        self.script_file = self.root / "server.ts"
+        self.script_file.write_text("console.log('ok')\n", encoding="utf-8")
+
+        (self.config_dir / "plugins.json").write_text(
+            json.dumps({"entries": [{"path": self.plugin_dir.as_posix()}]}),
+            encoding="utf-8",
+        )
+        (self.config_dir / "skills.json").write_text(
+            json.dumps({"entries": [{"path": self.skill_dir.as_posix()}]}),
+            encoding="utf-8",
+        )
+        (self.config_dir / "mcp_config.json").write_text(
+            json.dumps(
+                {
+                    "mcpServers": {
+                        "local-tool": {
+                            "command": str(self.exe_file),
+                            "args": [str(self.script_file), "--stdio"],
+                        },
+                        "remote-tool": {
+                            "serverUrl": "https://example.com/mcp",
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def test_passes_when_all_paths_exist_and_is_readonly(self):
+        before_listing = sorted(p.relative_to(self.config_dir).as_posix() for p in self.config_dir.rglob("*"))
+        before_bytes = {
+            p.relative_to(self.config_dir).as_posix(): p.read_bytes()
+            for p in self.config_dir.rglob("*")
+            if p.is_file()
+        }
+
+        self.assertTrue(update_sources.check_antigravity(config_dir=self.config_dir, csrf_token=None))
+
+        after_listing = sorted(p.relative_to(self.config_dir).as_posix() for p in self.config_dir.rglob("*"))
+        after_bytes = {
+            p.relative_to(self.config_dir).as_posix(): p.read_bytes()
+            for p in self.config_dir.rglob("*")
+            if p.is_file()
+        }
+        self.assertEqual(after_listing, before_listing)
+        self.assertEqual(after_bytes, before_bytes)
+
+    def test_fails_when_plugin_or_skill_path_missing(self):
+        missing = (self.root / "does-not-exist").as_posix()
+        with self.subTest("missing plugin path"):
+            (self.config_dir / "plugins.json").write_text(
+                json.dumps({"entries": [{"path": missing}]}),
+                encoding="utf-8",
+            )
+            self.assertFalse(update_sources.check_antigravity(config_dir=self.config_dir, csrf_token=None))
+
+        (self.config_dir / "plugins.json").write_text(
+            json.dumps({"entries": [{"path": self.plugin_dir.as_posix()}]}),
+            encoding="utf-8",
+        )
+        with self.subTest("missing skill path"):
+            (self.config_dir / "skills.json").write_text(
+                json.dumps({"entries": [{"path": missing}]}),
+                encoding="utf-8",
+            )
+            self.assertFalse(update_sources.check_antigravity(config_dir=self.config_dir, csrf_token=None))
+
+    def test_fails_when_mcp_local_entry_missing(self):
+        with self.subTest("missing mcp command"):
+            (self.config_dir / "mcp_config.json").write_text(
+                json.dumps(
+                    {
+                        "mcpServers": {
+                            "broken": {"command": str(self.root / "missing.exe"), "args": []},
+                            "remote": {"url": "https://example.com/mcp"},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertFalse(update_sources.check_antigravity(config_dir=self.config_dir, csrf_token=None))
+
+        with self.subTest("missing mcp script arg"):
+            (self.config_dir / "mcp_config.json").write_text(
+                json.dumps(
+                    {
+                        "mcpServers": {
+                            "broken-arg": {
+                                "command": str(self.exe_file),
+                                "args": [str(self.root / "missing-server.ts")],
+                            },
+                            "remote": {"serverUrl": "https://example.com/mcp"},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertFalse(update_sources.check_antigravity(config_dir=self.config_dir, csrf_token=None))
+
+    def test_skips_cleanly_when_config_dir_absent(self):
+        self.assertTrue(update_sources.check_antigravity(config_dir=self.root / "absent-config", csrf_token=None))
 
 
 if __name__ == "__main__":

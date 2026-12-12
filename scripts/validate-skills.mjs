@@ -10,6 +10,7 @@
 // displayName 只在 marketplace listing 与 .antigravity-plugin 两处成对出现、必须
 // 一致（分区 7）——zcode 的展示名读 listing.displayName、缺失时退化为主名，
 // .zcode-plugin/plugin.json 官方清单无此字段，不写。
+// version 在 .zcode-plugin 与 .antigravity-plugin 两处必须逐字全等（分区 8）。
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -36,6 +37,14 @@ const displayNames = new Map()
 function recordDisplayName(name, source, value) {
   if (!displayNames.has(name)) displayNames.set(name, {})
   displayNames.get(name)[source] = value
+}
+
+// 版本号收集：version 在 .zcode-plugin 与 .antigravity-plugin 两处必须一致，见分区 8
+const versions = new Map()
+
+function recordVersion(name, source, value) {
+  if (!versions.has(name)) versions.set(name, {})
+  versions.get(name)[source] = value
 }
 
 function readJson(rel) {
@@ -178,6 +187,8 @@ for (const name of skills.keys()) {
     if (pluginZcode.name !== name) fail(`${relZcode}: name "${pluginZcode.name}" 必须等于目录名 "${name}"`)
     if (typeof pluginZcode.version !== 'string' || !VERSION_RE.test(pluginZcode.version)) {
       fail(`${relZcode}: 必须写 semver version（GUI 详情页读它，缺省显示 0.0.0）`)
+    } else {
+      recordVersion(name, 'zcode', pluginZcode.version)
     }
     if (pluginZcode.skills !== undefined && JSON.stringify(pluginZcode.skills) !== '["./"]') {
       fail(`${relZcode}: skills 若写必须是 ["./"]`)
@@ -195,6 +206,8 @@ for (const name of skills.keys()) {
     if (pluginAgy.name !== name) fail(`${relAgy}: name "${pluginAgy.name}" 必须等于目录名 "${name}"`)
     if (typeof pluginAgy.version !== 'string' || !VERSION_RE.test(pluginAgy.version)) {
       fail(`${relAgy}: 必须写 semver version（Antigravity 详情页读它）`)
+    } else {
+      recordVersion(name, 'antigravity', pluginAgy.version)
     }
     if (typeof pluginAgy.description !== 'string' || pluginAgy.description.trim() === '') {
       fail(`${relAgy}: 缺少 description（Antigravity 详情页文案）`)
@@ -240,6 +253,14 @@ for (const [name, values] of displayNames) {
   if (values.marketplace === undefined || values.antigravity === undefined) continue
   if (values.marketplace === values.antigravity) continue
   fail(`展示名不一致 ${name}：marketplace.json 的 displayName 必须与 .antigravity-plugin/plugin.json 逐字全等 —\n    .claude-plugin/marketplace.json: ${JSON.stringify(values.marketplace)}\n    skills/${name}/.antigravity-plugin/plugin.json: ${JSON.stringify(values.antigravity)}`)
+}
+
+// 8. 版本号一致性 — .zcode-plugin 与 .antigravity-plugin 的 version 必须逐字全等
+// （缺失/格式错已在分区 4 报错，这里只比较两处齐全的技能。）
+for (const [name, values] of versions) {
+  if (values.zcode === undefined || values.antigravity === undefined) continue
+  if (values.zcode === values.antigravity) continue
+  fail(`版本不一致 ${name}：.zcode-plugin 与 .antigravity-plugin 的 version 必须一致 —\n    skills/${name}/.zcode-plugin/plugin.json: ${JSON.stringify(values.zcode)}\n    skills/${name}/.antigravity-plugin/plugin.json: ${JSON.stringify(values.antigravity)}`)
 }
 
 const scope = `${skills.size} 个技能 / ${marketplace?.plugins?.length ?? 0} 个插件条目`
