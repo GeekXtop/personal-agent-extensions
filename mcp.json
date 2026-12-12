@@ -4,7 +4,6 @@
       "type": "stdio",
       "command": "E:\\Developer\\01-GeekXtop\\_AI\\byob\\packages\\mcp-server\\node_modules\\.bin\\tsx.exe",
       "args": ["E:\\Developer\\01-GeekXtop\\_AI\\byob\\packages\\mcp-server\\bin\\byob-mcp.ts"],
-      "env": { "BYOB_ALLOW_EVAL": "1" },
       "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
     },
     "context7": {
