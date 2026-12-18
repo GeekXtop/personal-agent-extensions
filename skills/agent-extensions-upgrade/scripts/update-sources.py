@@ -10,6 +10,7 @@
     openai-plugins          → 装完后 zcode marketplace update
     binance-skills-hub      → pull 后再生成根级 marketplace.json + 幂等补齐并同步 plugin.json 版本，然后 zcode marketplace update
     claude-plugins-official → 只服务 dsh/Antigravity（无 zcode 市场刷新）
+    cloudflare-skills       → 官方仓（纯技能：Antigravity 仅 skills.json 挂载且 plugins.json 排除内置 MCP，dsh 直引，zcode 走 ~/.zcode/skills/ 联接）
     shadcn-ui               → 官方稀疏克隆（仅 skills/shadcn），只服务 dsh/Antigravity
     supabase-agent-skills   → 官方稀疏克隆（仅 skills/supabase-postgres-best-practices），只服务 dsh/Antigravity
     superpowers             → pull 后 zcode marketplace update
@@ -41,6 +42,7 @@ REPOS = {
     "openai-plugins": ("openai-plugins", "openai-plugins", []),
     "binance-skills-hub": ("binance-skills-hub", "binance-skills-hub", ["regen-manifest"]),
     "claude-plugins-official": ("claude-plugins-official", None, []),
+    "cloudflare-skills": ("cloudflare-skills", None, []),
     "shadcn-ui": ("shadcn-ui", None, []),
     "supabase-agent-skills": ("supabase-agent-skills", None, []),
     "superpowers": ("superpowers", "superpowers-dev", []),
