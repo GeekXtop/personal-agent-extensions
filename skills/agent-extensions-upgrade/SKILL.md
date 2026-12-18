@@ -39,7 +39,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 
 - `claude-plugins-official`（github 源，CLI 自动拉）：zcode 仅装 pyright-lsp / typescript-lsp / frontend-design；dsh 与 Antigravity 用 agent-extensions 里的克隆，互不影响。
 - `zcode-plugins-official`（官方 CDN，url 源）：自动。
-- **dsh 侧**：desktop/web 两个 profile 的 `customSkillDirs` LIVE 直引上述实体的 skills 目录（superpowers、obsidian、openai 的 build-web-apps、personal-agent-extensions、claude 克隆两条），pull/commit 后 watch 自动重扫，**勿在 dsh 侧造副本**；改两条 profile 任一须同步另一条。
+- **dsh 侧**：desktop/web 两个 profile 的 `customSkillDirs` LIVE 直引上述实体的 skills 目录（superpowers、obsidian、shadcn-ui、supabase-agent-skills（官方仓 sparse-checkout）、personal-agent-extensions、claude 克隆两条），pull/commit 后 watch 自动重扫，**勿在 dsh 侧造副本**；改两条 profile 任一须同步另一条。
 - **Antigravity 侧**：`~/.gemini/config/plugins.json`、`skills.json` 与 `mcp_config.json` LIVE 直引本地实体目录与 MCP 入口（独立插件目录 `~/.gemini/config/plugins` 为空），`update-sources.py` 的 `antigravity` 目标负责只读校验上述挂载与本地 LS 实时状态。
 
 ## 升级流程

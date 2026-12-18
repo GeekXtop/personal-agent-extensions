@@ -10,6 +10,8 @@
     openai-plugins          → 装完后 zcode marketplace update
     binance-skills-hub      → pull 后再生成根级 marketplace.json + 幂等补齐并同步 plugin.json 版本，然后 zcode marketplace update
     claude-plugins-official → 只服务 dsh/Antigravity（无 zcode 市场刷新）
+    shadcn-ui               → 官方稀疏克隆（仅 skills/shadcn），只服务 dsh/Antigravity
+    supabase-agent-skills   → 官方稀疏克隆（仅 skills/supabase-postgres-best-practices），只服务 dsh/Antigravity
     superpowers             → pull 后 zcode marketplace update
     byob                    → 跨端 MCP 实体（upstream/main）；有新提交时提示按需重建并重载扩展
     deepseek-web-plugin     → 跨端 MCP 实体 + zcode 市场刷新（allow-ahead）
@@ -39,6 +41,8 @@ REPOS = {
     "openai-plugins": ("openai-plugins", "openai-plugins", []),
     "binance-skills-hub": ("binance-skills-hub", "binance-skills-hub", ["regen-manifest"]),
     "claude-plugins-official": ("claude-plugins-official", None, []),
+    "shadcn-ui": ("shadcn-ui", None, []),
+    "supabase-agent-skills": ("supabase-agent-skills", None, []),
     "superpowers": ("superpowers", "superpowers-dev", []),
     # 自研仓库在 agent-extensions 外（../），allow-ahead：本地领先 origin 属正常开发态，警告但继续刷新
     "obsidian-agent-skills": ("../obsidian-agent-skills", "obsidian-agent-skills", ["allow-ahead"]),
