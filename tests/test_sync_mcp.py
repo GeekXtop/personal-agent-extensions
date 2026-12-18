@@ -260,11 +260,15 @@ class TestLoadSecrets(unittest.TestCase):
 class TestRepoMcpJsonContract(unittest.TestCase):
     def test_repo_source_has_managed_servers_with_placeholders(self):
         canon = load_canonical(REPO)
-        self.assertEqual(set(canon["servers"]), {"byob", "context7", "deepseek-web"})
+        self.assertEqual(set(canon["servers"]), {"byob", "context7", "cloudflare", "deepseek-web"})
         ctx = canon["servers"]["context7"]
         self.assertEqual(ctx["type"], "http")
         self.assertEqual(ctx["url"], "https://mcp.context7.com/mcp")
         self.assertEqual(ctx["headers"]["Authorization"], "Bearer ${CONTEXT7_API_KEY}")
+        cf = canon["servers"]["cloudflare"]
+        self.assertEqual(cf["type"], "http")
+        self.assertEqual(cf["url"], "https://mcp.cloudflare.com/mcp")
+        self.assertEqual(cf["headers"]["Authorization"], "Bearer ${CLOUDFLARE_API_TOKEN}")
         byob = canon["servers"]["byob"]
         self.assertEqual(byob["type"], "stdio")
         self.assertIn("tsx.exe", byob["command"])
@@ -272,6 +276,7 @@ class TestRepoMcpJsonContract(unittest.TestCase):
             byob["targets"], ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
         )
         self.assertEqual(ctx["targets"], byob["targets"])
+        self.assertEqual(cf["targets"], byob["targets"])
         dsw = canon["servers"]["deepseek-web"]
         self.assertEqual(dsw["type"], "stdio")
         self.assertEqual(dsw["command"], "node")

@@ -12,6 +12,12 @@
       "headers": { "Authorization": "Bearer ${CONTEXT7_API_KEY}" },
       "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
     },
+    "cloudflare": {
+      "type": "http",
+      "url": "https://mcp.cloudflare.com/mcp",
+      "headers": { "Authorization": "Bearer ${CLOUDFLARE_API_TOKEN}" },
+      "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
+    },
     "deepseek-web": {
       "type": "stdio",
       "command": "node",
