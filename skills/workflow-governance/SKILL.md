@@ -13,10 +13,10 @@ description: Use before 深度流程 pipeline tasks (深度任务开工前), on 
 
 深度 = 四步管线 + 收尾，每步先加载对应技能并遵循其正文：
 
-1. `brainstorming` → 需求与设计收敛，产出 spec。前置调研只是它的输入，不能替代；**尺寸判断不豁免 spec**——技能判成「快速任务 / 小改动」仍要落 spec。
-2. **spec 确认**：交稿即停，等用户当次回复（「已确认」必须来自该回复，**不得自行标记**）。确认前不写计划、不动手；用户预先说明「无需确认、连续做完」才可跳过。**交稿**指 builder check 跑完之后的那一稿。
-3. `writing-plans` → 基于确认后的 spec 产出 plan，**不凭空补 spec 里没有的需求**；按其 Self-Review 自查，再按其 Execution Handoff **停等用户当次回复**（选项为 Subagent-driven 与 Native——Native 即 inline，路由 `executing-plans`；依计划内容推荐并给理由，不指定时按推荐执行；自行选 Native 仅限强耦合或单任务）。
-4. 执行：按第 3 步选定加载 `subagent-driven-development` 或 `executing-plans`，其 Setup、任务循环、Final Review、Finish 全部按技能正文。
+1. `brainstorming` → 需求与设计收敛，产出 spec。前置调研只是它的输入，不能替代；深度仍须落 spec，但遵循上游尺寸分流（小改动写短设计直交，大改动写完整设计）。
+2. **spec 确认**：交稿即停，等用户当次回复（「已确认」必须来自该回复，**不得自行标记**）。确认前不写计划、不动手；用户预先说明「无需确认、连续做完」才可跳过。**不派 `builder-check` 子代理**，交稿前由主模型按可读性/无猜测点视角自检一遍即可。
+3. `writing-plans` → 基于确认后的 spec 产出 plan，**不凭空补 spec 里没有的需求**；按其 Self-Review 自查，再按其 Execution Handoff **停等用户当次回复**（选项为 Native 与 Subagent-driven——Native 即 inline，路由 `executing-plans`；**深度任务默认推荐 Native**，仅任务多到必然触发上下文压缩或高危并发/安全改造时推荐 Subagent-driven，不指定时按推荐执行）。
+4. 执行：按第 3 步选定加载 `executing-plans` 或 `subagent-driven-development`，其 Setup、任务循环、Final Review、Finish 全部按技能正文（其中 `executing-plans` 为单上下文执行 + 收尾 1 次强模型整分支审查、Critical/Important 一波修完跑红→绿不派复审）。
 5. 收尾：加载 `finishing-a-development-branch`，按其菜单等用户选择后再合并 / 建 PR / 保留。走降级出口、直接在主工作树提交时，本步退化为「按其 Step 1 验证 + 提交确认」。
 
 **留痕**：spec 与 plan 的实际路径、本批次 workspace（主工作树或 worktree 路径）、第 4 步若 inline 的理由，必须写进批次记录（提交信息、SDD 台账或收尾说明）；查不到即视为该环节未执行。
@@ -41,4 +41,4 @@ description: Use before 深度流程 pipeline tasks (深度任务开工前), on 
 
 - **发布层门禁**：按发布通道自身门禁执行；CI 已承担同一目的的全量时本地不重复——省略即承诺等 CI 绿后再发布；CI 上结构性缺席的门禁不在此承诺内，发布前须本地补跑；项目另有约定的从其约定。
 - **新增门禁须声明三件事**：保护的行为、适用范围、运行时机；既有检查能覆盖同一目的时复用，不新增第二道。
-- **独立代码审查**：SDD 每任务后与合并 main 前按 `requesting-code-review` 强制派发；其余仅深度流程或用户明确要求时派发。收到意见按 `receiving-code-review` 响应（禁止「你说得对」这类话术，该反驳就带技术理由反驳）。
+- **独立代码审查**：Native（`executing-plans`）仅在全部分支任务完成后派 1 次整分支终审（Critical/Important 一波修完并跑红→绿验证，不派二次复审）；仅选 SDD 时才按任务派发。Minor 默认记入 `Deferred minors` 不自动修复；若用户事后点名顺手修少数 Minor，按轻量验证，不另派独立审稿。收到意见按 `receiving-code-review` 响应（禁止「你说得对」这类话术，该反驳就带技术理由反驳）。
