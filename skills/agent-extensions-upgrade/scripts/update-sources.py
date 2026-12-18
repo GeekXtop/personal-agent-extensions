@@ -11,8 +11,8 @@
     binance-skills-hub      → pull 后再生成根级 marketplace.json + 幂等补齐并同步 plugin.json 版本，然后 zcode marketplace update
     claude-plugins-official → 只服务 dsh/Antigravity（无 zcode 市场刷新）
     cloudflare-skills       → 官方仓（纯技能：Antigravity 仅 skills.json 挂载且 plugins.json 排除内置 MCP，dsh 直引，zcode 走 ~/.zcode/skills/ 联接）
-    shadcn-ui               → 官方稀疏克隆（仅 skills/shadcn），只服务 dsh/Antigravity
-    supabase-agent-skills   → 官方稀疏克隆（仅 skills/supabase-postgres-best-practices），只服务 dsh/Antigravity
+    shadcn-ui               → 官方稀疏克隆（仅 skills/shadcn），服务 dsh/Antigravity，zcode 走 ~/.zcode/skills/ 联接
+    supabase-agent-skills   → 官方稀疏克隆（仅 skills/supabase-postgres-best-practices），服务 dsh/Antigravity，zcode 走 ~/.zcode/skills/ 联接
     superpowers             → pull 后 zcode marketplace update
     byob                    → 跨端 MCP 实体（upstream/main）；有新提交时提示按需重建并重载扩展
     deepseek-web-plugin     → 跨端 MCP 实体 + zcode 市场刷新（allow-ahead）
