@@ -100,7 +100,7 @@ uv run --no-project python scripts/sync_mcp.py --write    # 落盘（每份目�
 ## Gemini 网页端 / GemBridge 同步
 
 - **全局指令（`scripts/sync_agents_md.py`）**：新增 `gemini-web` target（片段位于 `prompts/agents-md/targets/gemini-web/`），渲染至 `~/.local-agent-gateway/GEMINI-GEM-INSTRUCTIONS.md`，复用 `base.md` 并剔除本地专属 `byob` / 子代理算力调度噪音。
-- **技能与上下文规则（`scripts/sync_gembridge.py`）**：自动读取本仓、`superpowers` 与 `~/.gemini/config/skills.json` 的单层技能目录（默认排除 `cloudflare-skills` 与 `build-web-data-visualization`），安全合并 `TASK_GATEWAY_AUTO_LOAD_CONTEXT` 与 `TASK_GATEWAY_SKILL_ROOTS` 至 `~/.local-agent-gateway/gateway.env`（原样保留 `TASK_GATEWAY_TOKEN`）。
+- **技能与上下文规则（`scripts/sync_gembridge.py`）**：自动读取本仓、`superpowers` 与 `~/.gemini/config/skills.json` 的单层技能目录（排除 `cloudflare-skills`、`build-web-data-visualization` 及默认 18 个本机专属技能，支持 `--exclude-skills` 覆写），增量镜像为常规文件至 `~/.agent-extensions/gembridge-curated-skills/`（避开 GemBridge `home_dir` 控制面隔离），并将 `TASK_GATEWAY_AUTO_LOAD_CONTEXT` 与 `TASK_GATEWAY_SKILL_ROOTS` 安全合并至 `~/.local-agent-gateway/gateway.env`（原样保留 `TASK_GATEWAY_TOKEN`）。
 
 ```bash
 uv run --no-project python scripts/sync_agents_md.py --write --target gemini-web
