@@ -74,6 +74,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("Gemini Helium (High)", rendered)
                     self.assertIn("Gemini Helium (XHigh)", rendered)
                     self.assertIn("Gemini Neon (High)", rendered)
+                    self.assertIn("整分支终审默认外置网页", rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)
                 elif target == "dsh":
                     self.assertIn("AGENTS.md / CLAUDE.md", rendered)
@@ -93,6 +94,8 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("deepseek_web_search", rendered)
                     self.assertIn("context7", rendered)
                     self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
+                    self.assertIn("final-review-packet.md", rendered)
+                    self.assertIn("final-review-report.md", rendered)
                     self.assertNotIn("子 Agent 算力分级调度", rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)
                     self.assertNotIn("高峰时段", rendered)
