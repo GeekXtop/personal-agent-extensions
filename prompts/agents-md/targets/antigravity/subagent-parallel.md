@@ -1,1 +1,1 @@
-- **子代理与并行**：需要扫读大量文件的定位/影响面排查派只读探索型子代理（`TypeName: "research", Model: "flash_lite"`）；标准流程仅在明显收益时使用；并行派发按 `dispatching-parallel-agents`（注意它列出的“不该并行”情形）。
+- **子代理与并行**：需要扫读大量文件的定位/影响面排查派只读探索型子代理（`TypeName: "research", Model: "Gemini Helium (Low)"`）；标准流程仅在明显收益时使用；并行派发按 `dispatching-parallel-agents`（注意它列出的“不该并行”情形）。

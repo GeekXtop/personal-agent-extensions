@@ -69,7 +69,11 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("deepseek_web_search", rendered)
                     self.assertIn("deepseek_web_fetch", rendered)
                     self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
-                    self.assertIn('TypeName: "research", Model: "flash_lite"', rendered)
+                    self.assertIn('TypeName: "research", Model: "Gemini Helium (Low)"', rendered)
+                    self.assertIn("Gemini Helium (Medium)", rendered)
+                    self.assertIn("Gemini Helium (High)", rendered)
+                    self.assertIn("Gemini Helium (XHigh)", rendered)
+                    self.assertIn("Gemini Neon (High)", rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)
                 elif target == "dsh":
                     self.assertIn("AGENTS.md / CLAUDE.md", rendered)
