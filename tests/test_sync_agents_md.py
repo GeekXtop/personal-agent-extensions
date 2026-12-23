@@ -54,7 +54,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                 self.assertNotIn("superpowers:workflow-governance", rendered)
 
                 # Check byte-size ceiling for the rendered target
-                size_budget = {"antigravity": 9000, "dsh": 7200, "zcode": 10500}
+                size_budget = {"antigravity": 9000, "dsh": 7200, "zcode": 10500, "gemini-web": 8000}
                 self.assertLessEqual(
                     len(rendered.encode("utf-8")),
                     size_budget[target],
@@ -82,6 +82,16 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("高峰时段", rendered)
                     self.assertIn("联网搜索", rendered)
                     self.assertNotIn("GEMINI.md", rendered)
+                elif target == "gemini-web":
+                    self.assertIn("@Gembridge", rendered)
+                    self.assertIn('workspace_spec(include=["skills"])', rendered)
+                    self.assertIn("@skill:<skill-id>/SKILL.md", rendered)
+                    self.assertIn("deepseek_web_search", rendered)
+                    self.assertIn("context7", rendered)
+                    self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
+                    self.assertNotIn("子 Agent 算力分级调度", rendered)
+                    self.assertNotIn("superpowers:brainstorming", rendered)
+                    self.assertNotIn("高峰时段", rendered)
 
     def test_empty_slots_collapse_triple_blank_lines(self):
         """Empty slots do not leave triple blank lines (\n\n\n) anywhere in rendered output."""
@@ -140,11 +150,13 @@ class TestSyncAgentsMd(unittest.TestCase):
                 render_target("zcode", REPO_ROOT, empty_local)
             self.assertIn("zcode-crypto-desensitize.md", str(ctx.exception))
 
-            # antigravity and dsh succeed even when zcode private fragment is missing
+            # antigravity, dsh and gemini-web succeed even when zcode private fragment is missing
             agy_rendered = render_target("antigravity", REPO_ROOT, empty_local)
             self.assertIn("子 Agent 算力分级调度", agy_rendered)
             dsh_rendered = render_target("dsh", REPO_ROOT, empty_local)
             self.assertIn("## 基础环境", dsh_rendered)
+            gw_rendered = render_target("gemini-web", REPO_ROOT, empty_local)
+            self.assertIn("@Gembridge", gw_rendered)
 
     def test_unresolved_placeholder_raises_sync_error(self):
         """Unresolved {{...}} placeholders in base.md or fragments raise SyncError."""

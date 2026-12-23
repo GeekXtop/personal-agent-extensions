@@ -89,9 +89,20 @@ uv run --no-project python scripts/sync_mcp.py --write    # 落盘（每份目�
 | zcode | `~/.zcode/cli/config.json` 的 `mcp.servers` | 受管键合并，其余键原样 |
 | dsh-web / dsh-desktop | `~/.dsh/profiles/{web,desktop}/cordis.patch.yml` | `# >>> mcp-sync:managed:begin/end` 标记对圈养替换；标记外的手写条目永不触碰 |
 | antigravity | `~/.gemini/config/mcp_config.json` 的 `mcpServers` | 受管键合并（首跑会把现存内容并入） |
+| gembridge | `~/.local-agent-gateway/mcp_hub.json` 的 `servers` | 受管键合并，保留 `cached_tools` 等运行期字段（默认 `mode: "catalog"`） |
 
 **凭据**：`mcp.json` 只写 `${NAME}` 占位符；真实值在仓外 `~/.agent-extensions/secrets.json`（JSON object，不入库），同名环境变量优先。占位符解析不了时 `--write` 整体拒绝、不落任何文件。
 
 **边界**：从 `mcp.json` 的 `targets` 里移除某端即从该端删除对应条目；但把 server 从 `mcp.json` 整体删除后生成器不再认识它，各端残留需手动清。DSH 标记对是生成器专属，手改会被覆盖。
 
 设计文档：`docs/superpowers/specs/2026-11-02-mcp-unification-byob-context7-design.md`；测试：`uv run --no-project python -m unittest tests.test_sync_mcp`。
+
+## Gemini 网页端 / GemBridge 同步
+
+- **全局指令（`scripts/sync_agents_md.py`）**：新增 `gemini-web` target（片段位于 `prompts/agents-md/targets/gemini-web/`），渲染至 `~/.local-agent-gateway/GEMINI-GEM-INSTRUCTIONS.md`，复用 `base.md` 并剔除本地专属 `byob` / 子代理算力调度噪音。
+- **技能与上下文规则（`scripts/sync_gembridge.py`）**：自动读取本仓、`superpowers` 与 `~/.gemini/config/skills.json` 的单层技能目录（默认排除 `cloudflare-skills` 与 `build-web-data-visualization`），安全合并 `TASK_GATEWAY_AUTO_LOAD_CONTEXT` 与 `TASK_GATEWAY_SKILL_ROOTS` 至 `~/.local-agent-gateway/gateway.env`（原样保留 `TASK_GATEWAY_TOKEN`）。
+
+```bash
+uv run --no-project python scripts/sync_agents_md.py --write --target gemini-web
+uv run --no-project python scripts/sync_gembridge.py --write
+```

@@ -10,7 +10,7 @@
       "type": "http",
       "url": "https://mcp.context7.com/mcp",
       "headers": { "Authorization": "Bearer ${CONTEXT7_API_KEY}" },
-      "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
+      "targets": ["zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"]
     },
     "cloudflare": {
       "type": "http",
@@ -23,7 +23,7 @@
       "command": "node",
       "args": ["E:\\Developer\\01-GeekXtop\\_AI\\deepseek-web-plugin\\server.mjs"],
       "env": { "DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY}" },
-      "targets": ["antigravity"]
+      "targets": ["antigravity", "gembridge"]
     }
   }
 }

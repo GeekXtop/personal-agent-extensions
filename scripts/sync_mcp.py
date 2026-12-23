@@ -4,7 +4,7 @@
     uv run --no-project python scripts/sync_mcp.py [--write] [--repo-root PATH]
 
 默认 --check（干跑，只报差异）。退出码: 0 无差异 / 1 有差异 / 2 错误。
-目标端: zcode(config.json)、dsh-web、dsh-desktop(cordis.patch.yml)、antigravity(mcp_config.json)。
+目标端: zcode(config.json)、dsh-web、dsh-desktop(cordis.patch.yml)、antigravity(mcp_config.json)、gembridge(mcp_hub.json)。
 占位符 ${NAME} 解析顺序: 环境变量 > ~/.agent-extensions/secrets.json。key 永不入库。
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SECRETS_PATH = Path.home() / ".agent-extensions" / "secrets.json"
-VALID_TARGETS = {"zcode", "dsh-web", "dsh-desktop", "antigravity"}
+VALID_TARGETS = {"zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"}
 NAME_RE = re.compile(r"^[a-z0-9-]+$")
 PLACEHOLDER_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
@@ -126,6 +126,31 @@ def _antigravity_shape(entry: dict) -> dict:
     return {k: v for k, v in entry.items() if k not in ("targets", "type")}
 
 
+def _gembridge_shape(entry: dict) -> dict:
+    if entry["type"] == "http":
+        return {
+            "transport": "http",
+            "url": entry["url"],
+            "headers": dict(entry.get("headers") or {}),
+            "enabled": True,
+            "mode": "catalog",
+        }
+    return {
+        "transport": "stdio",
+        "command": entry["command"],
+        "args": list(entry.get("args") or []),
+        "env": dict(entry.get("env") or {}),
+        "enabled": True,
+        "mode": "catalog",
+    }
+
+
+def render_gembridge(canon: dict, secrets: dict) -> dict:
+    """{"servers": {name: {transport, ... , enabled, mode}}} for GemBridge mcp_hub.json."""
+    servers = {name: _gembridge_shape(e) for name, e in _for_target(canon, secrets, "gembridge")}
+    return {"servers": servers}
+
+
 def render_zcode(canon: dict, secrets: dict) -> dict:
     """{name: {type, command/args/env | url/headers}} for zcode config.json."""
     return {name: _zcode_shape(e) for name, e in _for_target(canon, secrets, "zcode")}
@@ -193,6 +218,7 @@ def render_all(canon: dict, secrets: dict) -> tuple[dict[str, object], dict[str,
             errors[name] = str(exc)
     zcode: dict = {}
     agy: dict = {}
+    gb: dict = {}
     dsh: dict[str, list[str]] = {"dsh-web": [], "dsh-desktop": []}
     for name, entry in resolved.items():
         targets = entry.get("targets", [])
@@ -200,6 +226,8 @@ def render_all(canon: dict, secrets: dict) -> tuple[dict[str, object], dict[str,
             zcode[name] = _zcode_shape(entry)
         if "antigravity" in targets:
             agy[name] = _antigravity_shape(entry)
+        if "gembridge" in targets:
+            gb[name] = _gembridge_shape(entry)
         for profile in ("dsh-web", "dsh-desktop"):
             if profile in targets:
                 dsh[profile].extend(_dsh_entry_lines(name, entry))
@@ -208,6 +236,7 @@ def render_all(canon: dict, secrets: dict) -> tuple[dict[str, object], dict[str,
         "dsh-web": dsh["dsh-web"],
         "dsh-desktop": dsh["dsh-desktop"],
         "antigravity": {"mcpServers": agy},
+        "gembridge": {"servers": gb},
     }
     return payloads, errors
 
@@ -217,6 +246,7 @@ DEFAULT_PATHS = {
     "dsh-web": Path.home() / ".dsh" / "profiles" / "web" / "cordis.patch.yml",
     "dsh-desktop": Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml",
     "antigravity": Path.home() / ".gemini" / "config" / "mcp_config.json",
+    "gembridge": Path.home() / ".local-agent-gateway" / "mcp_hub.json",
 }
 
 
@@ -251,6 +281,7 @@ def main(argv: list[str] | None = None, *, paths: dict[str, Path] | None = None,
         (apply_dsh, target_paths["dsh-web"], payloads["dsh-web"]),
         (apply_dsh, target_paths["dsh-desktop"], payloads["dsh-desktop"]),
         (apply_antigravity, target_paths["antigravity"], payloads["antigravity"]),
+        (apply_gembridge, target_paths["gembridge"], payloads["gembridge"]),
     ]
     try:
         # 预检：write 前先全端干跑一遍，任一端不可读/损坏则整体拒绝，不留部分落盘
@@ -263,7 +294,7 @@ def main(argv: list[str] | None = None, *, paths: dict[str, Path] | None = None,
         print(f"error: {exc}", file=sys.stderr)
         return 2
     changed = False
-    for name, text in zip(("zcode", "dsh-web", "dsh-desktop", "antigravity"), texts):
+    for name, text in zip(("zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"), texts):
         if text:
             print(f"{name}: {text}")
             changed = True
@@ -473,6 +504,62 @@ def apply_antigravity(path: Path, rendered: dict, managed: set[str], write: bool
         }
         new_servers.update(rendered["mcpServers"])
         cfg["mcpServers"] = new_servers
+        atomic_write(path, _json_dumps(cfg))
+    return "\n".join(changes)
+
+
+_GB_HTTP_KEYS = ("transport", "url", "headers", "enabled", "mode")
+_GB_STDIO_KEYS = ("transport", "command", "args", "env", "enabled", "mode")
+_GB_HTTP_ONLY = ("url", "headers", "allow_private_http", "allow_private_network")
+_GB_STDIO_ONLY = ("command", "args", "env", "cwd")
+
+
+def apply_gembridge(path: Path, rendered: dict, managed: set[str], write: bool) -> str:
+    """Merge managed servers into ~/.local-agent-gateway/mcp_hub.json.
+
+    Preserves GemBridge runtime metadata (cached_tools, read_only, etc.) on
+    managed servers and leaves unmanaged servers untouched.
+    """
+    if path.exists() and path.stat().st_size > 0:
+        try:
+            cfg = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (json.JSONDecodeError, OSError) as exc:
+            raise SyncError(f"target config unreadable: {path}: {exc}")
+        if not isinstance(cfg, dict):
+            raise SyncError(f"gembridge config must be a JSON object: {path}")
+    else:
+        cfg = {}
+    servers = cfg.get("servers")
+    if servers is None:
+        servers = {}
+    elif not isinstance(servers, dict):
+        raise SyncError(f"gembridge config 'servers' must be a JSON object: {path}")
+
+    desired_servers: dict[str, dict] = rendered["servers"]
+    changes: list[str] = []
+    for name, desired in desired_servers.items():
+        existing = servers.get(name)
+        keys = _GB_HTTP_KEYS if desired["transport"] == "http" else _GB_STDIO_KEYS
+        if not isinstance(existing, dict) or any(existing.get(k) != desired.get(k) for k in keys):
+            changes.append(f"set {name}")
+    for name in servers:
+        if name in managed and name not in desired_servers:
+            changes.append(f"remove {name} (deselected)")
+
+    if changes and write:
+        new_servers = {
+            k: v for k, v in servers.items() if not (k in managed and k not in desired_servers)
+        }
+        for name, desired in desired_servers.items():
+            existing = new_servers.get(name)
+            merged = dict(existing) if isinstance(existing, dict) else {}
+            if merged.get("transport") and merged.get("transport") != desired["transport"]:
+                drop_keys = _GB_STDIO_ONLY if desired["transport"] == "http" else _GB_HTTP_ONLY
+                for dk in drop_keys:
+                    merged.pop(dk, None)
+            merged.update(desired)
+            new_servers[name] = merged
+        cfg["servers"] = new_servers
         atomic_write(path, _json_dumps(cfg))
     return "\n".join(changes)
 

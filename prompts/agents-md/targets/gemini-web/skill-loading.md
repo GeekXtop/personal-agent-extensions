@@ -1,0 +1,1 @@
+- Gemini 网页端口径：先通过 `@Gembridge` 调 `workspace_spec(include=["skills"])` 查看已挂载本地技能，按需读取只读虚拟路径 `@skill:<skill-id>/SKILL.md` 即加载（裸名）；不含 `cloudflare` 与 `build-web-data-visualization`。

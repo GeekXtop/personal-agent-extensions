@@ -23,6 +23,7 @@ from scripts.sync_mcp import (  # noqa: E402
     SyncError,
     apply_antigravity,
     apply_dsh,
+    apply_gembridge,
     apply_zcode,
     atomic_write,
     load_canonical,
@@ -30,6 +31,7 @@ from scripts.sync_mcp import (  # noqa: E402
     main,
     render_antigravity,
     render_dsh_entries,
+    render_gembridge,
     render_zcode,
     resolve_placeholders,
 )
@@ -275,13 +277,162 @@ class TestRepoMcpJsonContract(unittest.TestCase):
         self.assertEqual(
             byob["targets"], ["zcode", "dsh-web", "dsh-desktop", "antigravity"]
         )
-        self.assertEqual(ctx["targets"], byob["targets"])
+        self.assertEqual(
+            ctx["targets"], ["zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"]
+        )
         self.assertEqual(cf["targets"], byob["targets"])
         dsw = canon["servers"]["deepseek-web"]
         self.assertEqual(dsw["type"], "stdio")
         self.assertEqual(dsw["command"], "node")
         self.assertEqual(dsw["env"], {"DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY}"})
-        self.assertEqual(dsw["targets"], ["antigravity"])
+        self.assertEqual(dsw["targets"], ["antigravity", "gembridge"])
+        self.assertNotIn("gembridge", byob["targets"])
+        self.assertNotIn("gembridge", cf["targets"])
+
+
+class TestRenderGembridge(unittest.TestCase):
+    def test_http_and_stdio_shapes_with_catalog_mode(self):
+        canon_gb = canonical(
+            servers={
+                "context7": {
+                    "type": "http",
+                    "url": "https://mcp.context7.com/mcp",
+                    "headers": {"Authorization": "Bearer ${CONTEXT7_API_KEY}"},
+                    "targets": ["gembridge"],
+                },
+                "deepseek-web": {
+                    "type": "stdio",
+                    "command": "node",
+                    "args": ["E:\\dev\\server.mjs"],
+                    "env": {"DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY}"},
+                    "targets": ["gembridge"],
+                },
+                "byob": {
+                    "type": "stdio",
+                    "command": "E:\\dev\\tsx.exe",
+                    "args": ["E:\\dev\\byob-mcp.ts"],
+                    "targets": ["antigravity"],
+                },
+            }
+        )
+        r = render_gembridge(canon_gb, {**FAKE_SECRETS, "DEEPSEEK_API_KEY": "ds-FAKE"})
+        self.assertEqual(
+            r,
+            {
+                "servers": {
+                    "context7": {
+                        "transport": "http",
+                        "url": "https://mcp.context7.com/mcp",
+                        "headers": {"Authorization": "Bearer ctx7sk-FAKE"},
+                        "enabled": True,
+                        "mode": "catalog",
+                    },
+                    "deepseek-web": {
+                        "transport": "stdio",
+                        "command": "node",
+                        "args": ["E:\\dev\\server.mjs"],
+                        "env": {"DEEPSEEK_API_KEY": "ds-FAKE"},
+                        "enabled": True,
+                        "mode": "catalog",
+                    },
+                }
+            },
+        )
+
+
+class TestApplyGembridge(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_creates_from_empty_preserves_runtime_fields_and_unmanaged(self):
+        path = self.td / "mcp_hub.json"
+        rendered = {
+            "servers": {
+                "context7": {
+                    "transport": "http",
+                    "url": "https://mcp.context7.com/mcp",
+                    "headers": {"Authorization": "Bearer ctx7sk-FAKE"},
+                    "enabled": True,
+                    "mode": "catalog",
+                }
+            }
+        }
+        managed = {"context7", "deepseek-web"}
+
+        # Check mode does not create file
+        diff = apply_gembridge(path, rendered, managed, write=False)
+        self.assertIn("set context7", diff)
+        self.assertFalse(path.exists())
+
+        # Write creates file
+        apply_gembridge(path, rendered, managed, write=True)
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["servers"]["context7"]["mode"], "catalog")
+
+        # Add runtime fields & unmanaged server + deselected managed server
+        doc["servers"]["context7"]["cached_tools"] = [{"name": "resolve-library-id"}]
+        doc["servers"]["context7"]["cached_tools_updated_at"] = 123456.0
+        doc["servers"]["context7"]["read_only"] = True
+        doc["servers"]["deepseek-web"] = {"transport": "stdio", "command": "node", "args": [], "env": {}, "enabled": True, "mode": "catalog"}
+        doc["servers"]["local-custom"] = {"transport": "stdio", "command": "py", "args": [], "env": {}, "enabled": True, "mode": "direct"}
+        path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+        # Re-apply removes deselected deepseek-web, preserves cached_tools/read_only and local-custom
+        diff2 = apply_gembridge(path, rendered, managed, write=True)
+        self.assertIn("remove deepseek-web (deselected)", diff2)
+        self.assertNotIn("set context7", diff2)
+        after = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(after["servers"]["context7"]["cached_tools"], [{"name": "resolve-library-id"}])
+        self.assertEqual(after["servers"]["context7"]["cached_tools_updated_at"], 123456.0)
+        self.assertTrue(after["servers"]["context7"]["read_only"])
+        self.assertNotIn("deepseek-web", after["servers"])
+        self.assertIn("local-custom", after["servers"])
+
+        # Subsequent check is zero-drift
+        self.assertEqual(apply_gembridge(path, rendered, managed, write=False), "")
+
+    def test_transport_switch_cleans_mutually_exclusive_keys(self):
+        path = self.td / "mcp_hub.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "servers": {
+                        "demo": {
+                            "transport": "http",
+                            "url": "https://old.example/mcp",
+                            "headers": {"Authorization": "Bearer OLD"},
+                            "enabled": True,
+                            "mode": "catalog",
+                            "cached_tools": [{"name": "t1"}],
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        rendered = {
+            "servers": {
+                "demo": {
+                    "transport": "stdio",
+                    "command": "node",
+                    "args": ["srv.js"],
+                    "env": {"K": "V"},
+                    "enabled": True,
+                    "mode": "catalog",
+                }
+            }
+        }
+        apply_gembridge(path, rendered, {"demo"}, write=True)
+        demo = json.loads(path.read_text(encoding="utf-8"))["servers"]["demo"]
+        self.assertEqual(demo["transport"], "stdio")
+        self.assertEqual(demo["command"], "node")
+        self.assertNotIn("url", demo)
+        self.assertNotIn("headers", demo)
+        self.assertEqual(demo["cached_tools"], [{"name": "t1"}])
 
 
 class TestAtomicWrite(unittest.TestCase):
@@ -586,6 +737,7 @@ class TestMainCli(unittest.TestCase):
             "dsh-web": self.td / "web.yml",
             "dsh-desktop": self.td / "desktop.yml",
             "antigravity": self.td / "mcp_config.json",
+            "gembridge": self.td / "mcp_hub.json",
         }
         self.paths["zcode"].write_text(
             json.dumps(zcode_fixture(), indent=2, ensure_ascii=False) + "\n",
@@ -595,8 +747,13 @@ class TestMainCli(unittest.TestCase):
         self.paths["dsh-desktop"].write_text("\n".join(dsh_fixture_lines()) + "\n",
                                              encoding="utf-8", newline="")
         self.paths["antigravity"].write_text("", encoding="utf-8")
+        self.paths["gembridge"].write_text("", encoding="utf-8")
         # 合成 canonical，避免 CLI 测试读到仓库根真实 mcp.json（真实路径会污染断言）
-        (self.td / "mcp.json").write_text(json.dumps(CANON), encoding="utf-8")
+        cli_canon = canonical()
+        cli_canon["servers"]["context7"]["targets"] = [
+            "zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"
+        ]
+        (self.td / "mcp.json").write_text(json.dumps(cli_canon), encoding="utf-8")
 
     def tearDown(self):
         self._td.cleanup()
@@ -614,7 +771,7 @@ class TestMainCli(unittest.TestCase):
     def test_check_reports_diff_exit_1(self):
         code, out = self.run_main(secrets=FAKE_SECRETS)
         self.assertEqual(code, 1)
-        for target in ("zcode", "dsh-web", "dsh-desktop", "antigravity"):
+        for target in ("zcode", "dsh-web", "dsh-desktop", "antigravity", "gembridge"):
             self.assertIn(target, out)
 
     def test_write_then_check_converges(self):
@@ -623,7 +780,7 @@ class TestMainCli(unittest.TestCase):
         code, out = self.run_main(secrets=FAKE_SECRETS)
         self.assertEqual(code, 0, out)
         self.assertIn("up to date", out)
-        # 落盘内容抽查：zcode 受管更新、DSH marker 块、antigravity 有效 JSON
+        # 落盘内容抽查：zcode 受管更新、DSH marker 块、antigravity 有效 JSON、gembridge catalog 模式
         zc = json.loads(self.paths["zcode"].read_text(encoding="utf-8"))
         self.assertEqual(zc["mcp"]["servers"]["byob"]["command"], "E:\\dev\\tsx.exe")
         web = self.paths["dsh-web"].read_text(encoding="utf-8")
@@ -632,6 +789,9 @@ class TestMainCli(unittest.TestCase):
         agy = json.loads(self.paths["antigravity"].read_text(encoding="utf-8"))
         self.assertEqual(agy["mcpServers"]["context7"]["headers"]["Authorization"],
                          "Bearer ctx7sk-FAKE")
+        gb = json.loads(self.paths["gembridge"].read_text(encoding="utf-8"))
+        self.assertEqual(gb["servers"]["context7"]["mode"], "catalog")
+        self.assertNotIn("byob", gb["servers"])
 
     def test_write_blocked_by_missing_secret(self):
         before = {k: p.read_bytes() for k, p in self.paths.items()}
