@@ -16,6 +16,7 @@ description: Use before 深度流程 pipeline tasks (深度任务开工前), on 
 1. `brainstorming` → 需求与设计收敛，产出 spec。前置调研只是它的输入，不能替代；深度仍须落 spec，但遵循上游尺寸分流（小改动写短设计直交，大改动写完整设计）。
 2. **spec 确认**：交稿即停，等用户当次回复（「已确认」必须来自该回复，**不得自行标记**）。确认前不写计划、不动手；用户预先说明「无需确认、连续做完」才可跳过。**不派 `builder-check` 子代理**，交稿前由主模型按可读性/无猜测点视角自检一遍即可。
 3. `writing-plans` → 基于确认后的 spec 产出 plan，**不凭空补 spec 里没有的需求**；按其 Self-Review 自查，再按其 Execution Handoff **停等用户当次回复**（选项为 Native 与 Subagent-driven——Native 即 inline，路由 `executing-plans`；**深度任务默认推荐 Native**，仅任务多到必然触发上下文压缩或高危并发/安全改造时推荐 Subagent-driven，不指定时按推荐执行）。
+   - **网页端完稿交接（仅无执行环境的网页端触发，不影响本地 harness 出 Spec/Plan）**：在网页端完成 Plan 并经用户确认后，按以下通用模板填好真实路径原样输出，供用户粘贴至任意本地 harness（Antigravity / DSH / ZCode）直接从第 4 步开干：`深度任务，Spec 与 Plan 已在网页端完成并经我确认，跳过 Step 1–3，直接按本端 workflow-governance 进入 Step 4 执行：Spec=<docs/superpowers/specs/...md>；Plan=<docs/superpowers/plans/...md>；执行方式=<Native（executing-plans，ZCode 侧加 superpowers: 前缀）| Subagent-driven（subagent-driven-development，ZCode 侧加 superpowers: 前缀）>；要求=先按 Step 0 建 .worktrees/ 隔离工作树（或按降级规则留主树并写留痕），逐任务 TDD 红→绿并绿即提交；全部 Task 跑绿后按本端全局规则执行整分支终审，最后进 finishing-a-development-branch 收尾并写齐批次留痕。`
 4. 执行：按第 3 步选定加载 `executing-plans` 或 `subagent-driven-development`，其 Setup、任务循环、Final Review、Finish 全部按技能正文（其中 `executing-plans` 为单上下文执行 + 收尾 1 次整分支终审（路由见下文「独立代码审查」）、Critical/Important 一波修完跑红→绿不派复审）。
 5. 收尾：加载 `finishing-a-development-branch`，按其菜单等用户选择后再合并 / 建 PR / 保留。走降级出口、直接在主工作树提交时，本步退化为「按其 Step 1 验证 + 提交确认」。
 

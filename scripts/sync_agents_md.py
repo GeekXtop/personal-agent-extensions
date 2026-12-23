@@ -61,7 +61,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / GEMINI.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录与项目声明的草稿目录",
         "{{EXTRA_SECTIONS_NOTE}}": "本文件另有「Gemini 网页端 + GemBridge 运行适配」一节，其口径独立于本句的三处豁免清单。",
-        "{{CODE_REVIEW_HINT}}": "（按 Critical/Important/Minor 分级，交回本地 Antigravity 核实与修复）",
+        "{{CODE_REVIEW_HINT}}": "（按 Critical/Important/Minor 分级，交回本地 harness 核实与修复）",
     },
 }
 
