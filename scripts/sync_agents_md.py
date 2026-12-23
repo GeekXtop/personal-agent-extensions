@@ -32,6 +32,7 @@ UNRESOLVED_RE = re.compile(r"\{\{[^}]+\}\}")
 
 TARGET_VARS: dict[str, dict[str, str]] = {
     "antigravity": {
+        "{{BROWSER_POLICY}}": "- 网页/浏览器：静态取正文走搜索与抓取；交互页默认用隔离浏览器，**需本机登录态/环境、隔离浏览器受阻或用户点名时用 `byob` MCP**（人机验证交用户，不绕过）。",
         "{{SP_PREFIX}}": "",
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / GEMINI.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录、Artifact scratch 目录与项目声明的草稿目录",
@@ -39,6 +40,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{CODE_REVIEW_HINT}}": "（模型按算力分级表选型）",
     },
     "dsh": {
+        "{{BROWSER_POLICY}}": "- 网页/浏览器：静态取正文走搜索与抓取；交互页默认用隔离浏览器，**需本机登录态/环境、隔离浏览器受阻或用户点名时用 `byob` MCP**（人机验证交用户，不绕过）。",
         "{{SP_PREFIX}}": "",
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录与项目声明的草稿目录",
@@ -46,6 +48,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{CODE_REVIEW_HINT}}": "",
     },
     "zcode": {
+        "{{BROWSER_POLICY}}": "- 网页/浏览器：静态取正文走搜索与抓取；交互页默认用隔离浏览器，**需本机登录态/环境、隔离浏览器受阻或用户点名时用 `byob` MCP**（人机验证交用户，不绕过）。",
         "{{SP_PREFIX}}": "superpowers:",
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录与项目声明的草稿目录",
@@ -53,6 +56,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{CODE_REVIEW_HINT}}": "（类型按映射表）",
     },
     "gemini-web": {
+        "{{BROWSER_POLICY}}": "- 网页/浏览器：静态取正文走自带搜索与聚合的 `deepseek-web`；无本地隔离浏览器与 `byob`（人机验证交用户，不绕过）。",
         "{{SP_PREFIX}}": "",
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / GEMINI.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录与项目声明的草稿目录",

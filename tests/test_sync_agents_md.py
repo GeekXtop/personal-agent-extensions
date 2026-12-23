@@ -96,6 +96,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
                     self.assertIn("final-review-packet.md", rendered)
                     self.assertIn("final-review-report.md", rendered)
+                    self.assertNotIn("时用 `byob` MCP", rendered)
                     self.assertNotIn("子 Agent 算力分级调度", rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)
                     self.assertNotIn("高峰时段", rendered)

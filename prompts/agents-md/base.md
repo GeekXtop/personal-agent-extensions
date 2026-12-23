@@ -1,7 +1,7 @@
 ## 基础环境
 
 - Win11；简体中文；Python 走 uv（`uv run` / `uv add`）；PreToolUse 护栏硬拦 pip 变更、`git add -A`、未引用 POSIX heredoc
-- 网页/浏览器：静态取正文走搜索与抓取；交互页默认用隔离浏览器，**需本机登录态/环境、隔离浏览器受阻或用户点名时用 `byob` MCP**（人机验证交用户，不绕过）。
+{{BROWSER_POLICY}}
 
 {{PRIVATE:zcode-crypto-desensitize}}
 
