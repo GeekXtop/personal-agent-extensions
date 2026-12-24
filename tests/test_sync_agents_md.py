@@ -98,6 +98,7 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("AGENTS.md / GEMINI.md / CLAUDE.md", rendered)
                     self.assertIn("final-review-packet.md", rendered)
                     self.assertIn("final-review-report.md", rendered)
+                    self.assertIn("闭环指令", rendered)
                     self.assertIn("本地 harness", rendered)
                     self.assertNotIn("交回本地 Antigravity", rendered)
                     self.assertNotIn("时用 `byob` MCP", rendered)
