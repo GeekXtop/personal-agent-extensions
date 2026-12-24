@@ -75,6 +75,8 @@ class TestSyncAgentsMd(unittest.TestCase):
                     self.assertIn("Gemini Helium (XHigh)", rendered)
                     self.assertIn("Gemini Neon (High)", rendered)
                     self.assertIn("整分支终审默认外置网页", rendered)
+                    self.assertIn("整分支终审默认外置网页硬停等，含 `/goal`", rendered)
+                    self.assertIn("禁擅自本地终审或升舱 Neon", rendered)
                     self.assertNotIn("superpowers:brainstorming", rendered)
                 elif target == "dsh":
                     self.assertIn("AGENTS.md / CLAUDE.md", rendered)

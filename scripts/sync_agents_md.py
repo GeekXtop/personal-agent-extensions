@@ -37,7 +37,7 @@ TARGET_VARS: dict[str, dict[str, str]] = {
         "{{PROJECT_RULE_FILES}}": "AGENTS.md / GEMINI.md / CLAUDE.md",
         "{{SCRATCH_EXEMPT}}": "系统临时目录、Artifact scratch 目录与项目声明的草稿目录",
         "{{EXTRA_SECTIONS_NOTE}}": "本文件另有「子 Agent 算力分级调度」「联网搜索」两节，其口径独立于本句的三处豁免清单。",
-        "{{CODE_REVIEW_HINT}}": "（模型按算力分级表选型）",
+        "{{CODE_REVIEW_HINT}}": "（整分支终审默认外置网页硬停等，含 `/goal`；其余按算力表）",
     },
     "dsh": {
         "{{BROWSER_POLICY}}": "- 网页/浏览器：静态取正文走搜索与抓取；交互页默认用隔离浏览器，**需本机登录态/环境、隔离浏览器受阻或用户点名时用 `byob` MCP**（人机验证交用户，不绕过）。",
