@@ -21,6 +21,8 @@
     personal-agent-extensions → 未提交检查 + validator + zcode marketplace update & plugins update
   Antigravity 只读核验（antigravity）：
     校验 ~/.gemini/config/{plugins.json, skills.json, mcp_config.json} 挂载路径与本地入口，并可选连本地 LS 核对实时版本。
+  GemBridge 精选技能镜像同步（gembridge）：
+    若检测到 ~/.local-agent-gateway/gateway.env，调用 sync_gembridge.py --write 刷新精选镜像。
 纯 stdlib，无第三方依赖。清扫类操作（reset/checkout --/clean）本脚本一律不做；ff-only 失败留给人工裁决。
 """
 import json
@@ -313,8 +315,34 @@ def regen_binance_manifest(repo: pathlib.Path) -> None:
     print(f"  ✓ 清单 {len(plugins)} 条（新增 {sorted(added) or '无'}，移除 {sorted(removed) or '无'}），plugin.json 已确保齐全" + (f"，版本同步 {len(synced)} 处: {', '.join(synced)}" if synced else ""))
 
 
+def sync_gembridge_curated(
+    env_file: pathlib.Path | None = None,
+    sync_script: pathlib.Path | None = None,
+    extra_args: list[str] | None = None,
+) -> bool:
+    """若本机存在 GemBridge gateway.env，则联动执行 sync_gembridge.py --write 刷新精选技能镜像。"""
+    env_path = env_file if env_file is not None else (pathlib.Path.home() / ".local-agent-gateway" / "gateway.env")
+    if not env_path.is_file():
+        print(f"  · 未检测到 GemBridge 配置 ({env_path})，跳过")
+        return True
+    script_path = (
+        sync_script
+        if sync_script is not None
+        else (ROOT / "personal-agent-extensions" / "scripts" / "sync_gembridge.py")
+    )
+    if not script_path.is_file():
+        print(f"  ✗ 未找到 sync_gembridge.py ({script_path})")
+        return False
+    cmd = [sys.executable, str(script_path), "--write", "--env-file", str(env_path), *(extra_args or [])]
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = (proc.stdout or proc.stderr).strip().splitlines()
+    summary = lines[-1] if lines else f"exit {proc.returncode}"
+    print(f"  {'✓' if proc.returncode == 0 else '✗'} {summary}")
+    return proc.returncode == 0
+
+
 def main() -> int:
-    valid_targets = list(REPOS) + ["antigravity"]
+    valid_targets = list(REPOS) + ["antigravity", "gembridge"]
     targets = sys.argv[1:] or valid_targets
     unknown = [t for t in targets if t not in valid_targets]
     if unknown:
@@ -325,6 +353,10 @@ def main() -> int:
         print(f"\n== {name} ==")
         if name == "antigravity":
             if not check_antigravity():
+                failed.append(name)
+            continue
+        if name == "gembridge":
+            if not sync_gembridge_curated():
                 failed.append(name)
             continue
         rel, market, flags = REPOS[name]

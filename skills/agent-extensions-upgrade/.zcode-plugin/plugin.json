@@ -1,6 +1,6 @@
 {
   "name": "agent-extensions-upgrade",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "升级共享 agent-extensions 仓库、插件市场与已装插件（任意 harness 侧可触发）：directory/github 源分叉、统一脚本 update-sources.py、zcode 缓存刷新与 dsh live 消费的分叉、验证清单与回退。",
   "skills": ["./"]
 }

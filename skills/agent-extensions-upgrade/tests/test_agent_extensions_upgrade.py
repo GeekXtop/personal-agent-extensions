@@ -243,5 +243,42 @@ class CheckAntigravityTest(unittest.TestCase):
         self.assertTrue(update_sources.check_antigravity(config_dir=self.root / "absent-config", csrf_token=None))
 
 
+class SyncGembridgeTest(unittest.TestCase):
+    def test_skips_cleanly_when_gateway_env_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "missing-gateway.env"
+            self.assertTrue(update_sources.sync_gembridge_curated(env_file=env_file))
+
+    def test_syncs_curated_skills_when_gateway_env_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "personal-agent-extensions"
+            skill_dir = repo / "skills" / "workflow-governance"
+            skill_dir.mkdir(parents=True)
+            (skill_dir / "SKILL.md").write_text(
+                "---\nname: workflow-governance\ndescription: test\n---\n",
+                encoding="utf-8",
+            )
+            skills_json = root / "skills.json"
+            skills_json.write_text(json.dumps({"entries": []}), encoding="utf-8")
+            curated = root / "curated-skills"
+            env_file = root / "gateway.env"
+            env_file.write_text(
+                f"TASK_GATEWAY_TOKEN=FAKE\nTASK_GATEWAY_WORKSPACE_ROOT={root}\n",
+                encoding="utf-8",
+            )
+            ok = update_sources.sync_gembridge_curated(
+                env_file=env_file,
+                extra_args=[
+                    "--repo-root", str(repo),
+                    "--skills-json", str(skills_json),
+                    "--curated-dir", str(curated),
+                ],
+            )
+            self.assertTrue(ok)
+            self.assertIn("TASK_GATEWAY_TOKEN=FAKE\n", env_file.read_text(encoding="utf-8"))
+            self.assertTrue((curated / "workflow-governance" / "SKILL.md").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

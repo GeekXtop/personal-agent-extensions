@@ -23,7 +23,7 @@ uv run --no-project python "E:/Developer/01-GeekXtop/_AI/agent-extensions/person
 
 脚本随本技能分发（`scripts/update-sources.py`，git 托管于 personal-agent-extensions 仓），路径锚定 `__file__`，从任意目录、任意 harness 会话执行等价。
 
-脚本职责：按仓库各自跟踪的远端（`origin`/`upstream`）做 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐并同步版本；各 directory/远端市场 `marketplace update` 与已装插件 `plugins update`；`obsidian-agent-skills` 与 `deepseek-web-plugin` 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；`byob` 有新提交时给出按需重建/重载扩展提示；`personal-agent-extensions` 的未提交提醒 + validator + 已装插件刷新；最后执行 `antigravity` 只读挂载与 LS 实时核验。
+脚本职责：按仓库各自跟踪的远端（`origin`/`upstream`）做 `git fetch` + 落后统计 + **ff-only** 快进（失败即停该仓库，绝不 stash/reset 硬来——清扫类命令只能由主 agent 执行）；binance 清单再生成与 plugin.json 幂等补齐并同步版本；各 directory/远端市场 `marketplace update` 与已装插件 `plugins update`；`obsidian-agent-skills` 与 `deepseek-web-plugin` 的 `allow-ahead`（本地领先 origin 属开发态，按本地刷新）；`byob` 有新提交时给出按需重建/重载扩展提示；`personal-agent-extensions` 的未提交提醒 + validator + 已装插件刷新；末尾依次执行 `antigravity` 只读挂载与 LS 实时核验，以及 `gembridge` 精选技能镜像刷新（检测到 `~/.local-agent-gateway/gateway.env` 时自动调用 `sync_gembridge.py --write`）。
 
 ## 市场地图（2026-10-26 布局）
 
